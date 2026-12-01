@@ -11,6 +11,7 @@ create table if not exists public.advent_calendar_openings (
 );
 
 alter table public.advent_calendar_openings enable row level security;
+grant select, insert on public.advent_calendar_openings to authenticated;
 
 create or replace function public.set_advent_display_name()
 returns trigger
@@ -135,6 +136,7 @@ create table if not exists public.advent_new_year_views (
   seen_at timestamptz not null default now()
 );
 alter table public.advent_new_year_views enable row level security;
+revoke all on public.advent_new_year_views from anon, authenticated;
 
 create or replace function public.claim_advent_new_year_message()
 returns boolean
