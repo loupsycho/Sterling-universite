@@ -58,6 +58,13 @@ with check (
   player_id = auth.uid()
   and (timezone('Europe/Paris', now()))::date between date '2026-12-01' and date '2026-12-31'
   and day_number <= extract(day from timezone('Europe/Paris', now()))
+  and (
+    public.is_admin()
+    or exists (
+      select 1 from public.players p
+      where p.id = auth.uid() and p.registration_status = 'approved'
+    )
+  )
 );
 
 create or replace function public.can_view_advent_day(p_day_number smallint)
@@ -72,6 +79,13 @@ as $$
     from public.advent_calendar_openings own_opening
     where own_opening.player_id = auth.uid()
       and own_opening.day_number = p_day_number
+      and (
+        public.is_admin()
+        or exists (
+          select 1 from public.players p
+          where p.id = auth.uid() and p.registration_status = 'approved'
+        )
+      )
   );
 $$;
 
@@ -95,6 +109,13 @@ declare
   v_correct boolean := null;
 begin
   if auth.uid() is null or p_answer is null or length(trim(p_answer)) = 0 then
+    return false;
+  end if;
+
+  if not public.is_admin() and not exists (
+    select 1 from public.players p
+    where p.id = auth.uid() and p.registration_status = 'approved'
+  ) then
     return false;
   end if;
 
