@@ -4,6 +4,7 @@ import type { Session } from '@supabase/supabase-js';
 
 import AppShell from '@/components/layout/AppShell';
 import HomePage from '@/pages/HomePage';
+import AdventCalendar from '@/components/AdventCalendar';
 import PlayerSpace from '@/pages/PlayerSpace';
 import SecretScoop from '@/components/SecretScoop';
 import SterlingPortalAdmin from '@/components/SterlingPortalAdmin';
@@ -195,6 +196,8 @@ export default function App() {
   const [modeReady, setModeReady] = useState(false);
   const [adminScoopOpen, setAdminScoopOpen] = useState(false);
   const [adminPortalOpen, setAdminPortalOpen] = useState(false);
+  const [adventOpen, setAdventOpen] = useState(false);
+  const [newYearMessage, setNewYearMessage] = useState(false);
   const [scoopNotificationCount, setScoopNotificationCount] = useState(0);
 
   const [players, setPlayers] = useState<Player[]>([]);
@@ -349,6 +352,27 @@ export default function App() {
       window.clearInterval(interval);
     };
   }, [isAdmin, mode, adminScoopOpen]);
+
+  useEffect(() => {
+    if (!session) return;
+
+    const localDate = new Date();
+    if (localDate < new Date(2027, 0, 1)) return;
+
+    let mounted = true;
+    supabase.rpc('claim_advent_new_year_message').then(({ data, error }) => {
+      if (!mounted) return;
+      if (error) {
+        console.error('Impossible de vérifier le message de nouvelle année :', error);
+        return;
+      }
+      setNewYearMessage(data === true);
+    });
+
+    return () => {
+      mounted = false;
+    };
+  }, [session]);
 
   const characterSelect =
     'id, player_id, name, first_name, age, character_type, course_position, extracurricular_activity, study_program, university_responsibility, staff_job, housing, avatar_url';
@@ -749,6 +773,24 @@ export default function App() {
             Impossible de vérifier votre accès. Veuillez réessayer en vous
             reconnectant.
           </p>
+          </div>
+
+          {new Date().getFullYear() === 2026 && new Date().getMonth() === 11 && (
+            <button
+              onClick={() => setAdventOpen(true)}
+              className="group mt-5 w-full max-w-xl overflow-hidden rounded-2xl border border-gold-400/50 bg-gradient-to-r from-[#18232d] via-[#263a43] to-[#17232d] p-5 text-left shadow-xl transition hover:-translate-y-0.5 hover:border-gold-300"
+            >
+              <span className="flex items-center justify-between gap-3">
+                <span className="text-2xl">🎄</span>
+                <span className="flex-1">
+                  <span className="block font-display text-xl font-semibold text-[#f4e7c6]">Calendrier de l’Avent</span>
+                  <span className="mt-1 block text-sm text-bone-300">24 surprises de Noël t’attendent… Trouveras-tu la case du jour ?</span>
+                </span>
+                <span className="text-2xl text-gold-200 transition group-hover:translate-x-1">✦</span>
+              </span>
+            </button>
+          )}
+
           <button
             onClick={handleSignOut}
             className="mt-8 text-gold-300 underline"
@@ -791,6 +833,25 @@ export default function App() {
             Se déconnecter
           </button>
         </section>
+      ) : newYearMessage ? (
+        <section className="flex flex-1 items-center justify-center px-5 py-12">
+          <div className="w-full max-w-2xl rounded-[2rem] border border-gold-400/35 bg-gradient-to-br from-[#171b22] via-[#11151b] to-[#1d1a17] p-7 text-center shadow-2xl sm:p-10">
+            <p className="text-xs uppercase tracking-[0.35em] text-gold-300">Sterling University</p>
+            <div className="mt-5 text-5xl">✨🥂✨</div>
+            <h1 className="mt-5 font-display text-3xl font-semibold text-[#f4e7c6] sm:text-4xl">Le calendrier de Noël a disparu…</h1>
+            <p className="mt-5 text-base leading-relaxed text-bone-200">Mais il a laissé sa place à une nouvelle année qui vient de commencer ! Une nouvelle page s’ouvre à Sterling, avec de nouvelles aventures, de nouvelles rencontres et, nous l’espérons, encore beaucoup de beaux moments à partager tous ensemble.</p>
+            <p className="mt-5 text-sm leading-relaxed text-bone-300">Toute l’équipe te souhaite une merveilleuse année ! Qu’elle t’apporte du bonheur, de la réussite, de belles surprises et de nombreux souvenirs auprès des personnes qui te sont chères.</p>
+            <p className="mt-5 text-sm leading-relaxed text-bone-300">Nous avons hâte de te retrouver pour continuer nos aventures, faire évoluer nos personnages et écrire de belles histoires au sein de Sterling University.</p>
+            <p className="mt-7 font-display text-xl text-gold-200">À très vite, et bonne année ! 💛</p>
+            <button onClick={() => setNewYearMessage(false)} className="mt-8 rounded-xl bg-gold-400 px-7 py-3 text-sm font-semibold text-ink-950 transition hover:bg-gold-300">Continuer</button>
+          </div>
+        </section>
+      ) : mode === 'choice' && adventOpen ? (
+        <AdventCalendar
+          playerId={session.user.id}
+          displayName={displayName}
+          onBack={() => setAdventOpen(false)}
+        />
       ) : mode === 'choice' ? (
         <section className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">
           <p className="text-xs uppercase tracking-[0.35em] text-gold-300">
