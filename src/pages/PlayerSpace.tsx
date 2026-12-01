@@ -9,6 +9,7 @@ import SecretScoop from '@/components/SecretScoop';
 import AgendaApp from '@/components/AgendaApp';
 import LinksApp from '@/components/LinksApp';
 import SterlingPortal from '@/components/SterlingPortal';
+import AdventCalendar from '@/components/AdventCalendar';
 
 type Character = {
   id: string;
@@ -24,6 +25,7 @@ type Character = {
 
 type Props = {
   playerId: string;
+  displayName: string;
 };
 
 type PhoneApp =
@@ -123,7 +125,8 @@ function getAvatarStoragePath(url: string | null) {
 const CROP_SIZE = 300;
 const CROP_STEP = 20;
 
-export default function PlayerSpace({ playerId }: Props) {
+export default function PlayerSpace({ playerId, displayName }: Props) {
+  const [adventOpen, setAdventOpen] = useState(false);
   const [characters, setCharacters] = useState<Character[]>([]);
 
   const [selectedCharacterId, setSelectedCharacterId] =
@@ -898,6 +901,16 @@ export default function PlayerSpace({ playerId }: Props) {
     );
   }
 
+  if (adventOpen) {
+    return (
+      <AdventCalendar
+        playerId={playerId}
+        displayName={displayName}
+        onBack={() => setAdventOpen(false)}
+      />
+    );
+  }
+
   if (!selectedCharacter) {
     return (
       <section className="flex flex-1 flex-col px-6 py-10">
@@ -914,7 +927,30 @@ export default function PlayerSpace({ playerId }: Props) {
             Sélectionne un personnage pour accéder à son téléphone personnel.
           </p>
 
-          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {new Date().getFullYear() === 2026 && new Date().getMonth() === 11 && (
+            <button
+              type="button"
+              onClick={() => setAdventOpen(true)}
+              className="group relative mt-7 w-full overflow-hidden rounded-2xl border border-[#b99a61]/55 bg-gradient-to-r from-[#17352a] via-[#243d31] to-[#172b25] p-5 text-left shadow-[0_12px_35px_rgba(0,0,0,0.35)] transition hover:-translate-y-0.5 hover:border-[#e3c987]"
+            >
+              <span className="pointer-events-none absolute inset-0 opacity-30" aria-hidden="true">
+                <span className="absolute -left-2 top-1 text-3xl">❄</span>
+                <span className="absolute right-16 top-2 text-xl">✦</span>
+                <span className="absolute bottom-1 right-3 text-3xl">🎄</span>
+              </span>
+              <span className="relative flex items-center gap-4">
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-[#d6bd83]/40 bg-[#10251d] text-3xl shadow-inner">🎁</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[10px] font-semibold uppercase tracking-[0.28em] text-[#d9c58f]">Édition de Noël · Sterling University</span>
+                  <span className="mt-1 block font-display text-xl font-semibold text-[#fff0cf]">Calendrier de l’Avent</span>
+                  <span className="mt-1 block text-sm text-[#e2e0d4]">24 surprises t’attendent… Trouveras-tu la case du jour ?</span>
+                </span>
+                <span className="text-xl text-[#f0d99c] transition group-hover:translate-x-1">✧</span>
+              </span>
+            </button>
+          )}
+
+          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {characters.map((character) => {
               const unreadCount =
                 characterNotificationCounts[character.id] || 0;
