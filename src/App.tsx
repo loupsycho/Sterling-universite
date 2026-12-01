@@ -196,7 +196,6 @@ export default function App() {
   const [modeReady, setModeReady] = useState(false);
   const [adminScoopOpen, setAdminScoopOpen] = useState(false);
   const [adminPortalOpen, setAdminPortalOpen] = useState(false);
-  const [adventOpen, setAdventOpen] = useState(false);
   const [newYearMessage, setNewYearMessage] = useState(false);
   const newYearCheckedUserRef = useRef<string | null>(null);
   const [scoopNotificationCount, setScoopNotificationCount] = useState(0);
@@ -830,12 +829,6 @@ export default function App() {
             <button onClick={() => setNewYearMessage(false)} className="mt-8 rounded-xl bg-gold-400 px-7 py-3 text-sm font-semibold text-ink-950 transition hover:bg-gold-300">Continuer</button>
           </div>
         </section>
-      ) : mode === 'choice' && adventOpen ? (
-        <AdventCalendar
-          playerId={session.user.id}
-          displayName={displayName}
-          onBack={() => setAdventOpen(false)}
-        />
       ) : mode === 'choice' ? (
         <section className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">
           <p className="text-xs uppercase tracking-[0.35em] text-gold-300">
@@ -879,22 +872,6 @@ export default function App() {
               </p>
             </button>
           </div>
-
-          {new Date().getFullYear() === 2026 && new Date().getMonth() === 11 && (
-            <button
-              onClick={() => setAdventOpen(true)}
-              className="group mt-5 w-full max-w-xl overflow-hidden rounded-2xl border border-gold-400/50 bg-gradient-to-r from-[#18232d] via-[#263a43] to-[#17232d] p-5 text-left shadow-xl transition hover:-translate-y-0.5 hover:border-gold-300"
-            >
-              <span className="flex items-center justify-between gap-3">
-                <span className="text-2xl">🎄</span>
-                <span className="flex-1">
-                  <span className="block font-display text-xl font-semibold text-[#f4e7c6]">Calendrier de l’Avent</span>
-                  <span className="mt-1 block text-sm text-bone-300">24 surprises de Noël t’attendent… Trouveras-tu la case du jour ?</span>
-                </span>
-                <span className="text-2xl text-gold-200 transition group-hover:translate-x-1">✦</span>
-              </span>
-            </button>
-          )}
 
           <button
             onClick={handleSignOut}
@@ -1481,7 +1458,7 @@ export default function App() {
             </div>
           )}
 
-          <PlayerSpace playerId={session.user.id} />
+          <PlayerSpace playerId={session.user.id} displayName={displayName} />
         </section>
       ) : (
         <HomePage />
