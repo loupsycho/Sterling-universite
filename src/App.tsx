@@ -775,24 +775,6 @@ export default function App() {
             Impossible de vérifier votre accès. Veuillez réessayer en vous
             reconnectant.
           </p>
-          </div>
-
-          {new Date().getFullYear() === 2026 && new Date().getMonth() === 11 && (
-            <button
-              onClick={() => setAdventOpen(true)}
-              className="group mt-5 w-full max-w-xl overflow-hidden rounded-2xl border border-gold-400/50 bg-gradient-to-r from-[#18232d] via-[#263a43] to-[#17232d] p-5 text-left shadow-xl transition hover:-translate-y-0.5 hover:border-gold-300"
-            >
-              <span className="flex items-center justify-between gap-3">
-                <span className="text-2xl">🎄</span>
-                <span className="flex-1">
-                  <span className="block font-display text-xl font-semibold text-[#f4e7c6]">Calendrier de l’Avent</span>
-                  <span className="mt-1 block text-sm text-bone-300">24 surprises de Noël t’attendent… Trouveras-tu la case du jour ?</span>
-                </span>
-                <span className="text-2xl text-gold-200 transition group-hover:translate-x-1">✦</span>
-              </span>
-            </button>
-          )}
-
           <button
             onClick={handleSignOut}
             className="mt-8 text-gold-300 underline"
@@ -897,6 +879,22 @@ export default function App() {
               </p>
             </button>
           </div>
+
+          {new Date().getFullYear() === 2026 && new Date().getMonth() === 11 && (
+            <button
+              onClick={() => setAdventOpen(true)}
+              className="group mt-5 w-full max-w-xl overflow-hidden rounded-2xl border border-gold-400/50 bg-gradient-to-r from-[#18232d] via-[#263a43] to-[#17232d] p-5 text-left shadow-xl transition hover:-translate-y-0.5 hover:border-gold-300"
+            >
+              <span className="flex items-center justify-between gap-3">
+                <span className="text-2xl">🎄</span>
+                <span className="flex-1">
+                  <span className="block font-display text-xl font-semibold text-[#f4e7c6]">Calendrier de l’Avent</span>
+                  <span className="mt-1 block text-sm text-bone-300">24 surprises de Noël t’attendent… Trouveras-tu la case du jour ?</span>
+                </span>
+                <span className="text-2xl text-gold-200 transition group-hover:translate-x-1">✦</span>
+              </span>
+            </button>
+          )}
 
           <button
             onClick={handleSignOut}
