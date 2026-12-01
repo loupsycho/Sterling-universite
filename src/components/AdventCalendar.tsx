@@ -280,8 +280,15 @@ export default function AdventCalendar({ playerId, displayName, onBack }: Props)
       </div>
 
       {activeItem && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="advent-detail-title">
-          <div className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl border border-gold-400/30 bg-[#11151b] p-5 shadow-2xl sm:rounded-3xl sm:p-7">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="advent-detail-title">
+          <div className="relative max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-[#b99a61]/55 bg-gradient-to-br from-[#171b20] via-[#11151b] to-[#17231f] p-5 shadow-[0_25px_90px_rgba(0,0,0,0.75)] sm:p-7">
+            <div className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-[#d7bd83] to-transparent" />
+            <div className="mb-5 flex items-center justify-center gap-3 rounded-2xl border border-emerald-800/50 bg-gradient-to-r from-[#172b24] via-[#24362b] to-[#172b24] px-3 py-2.5 text-sm text-[#f3e4bf] shadow-inner">
+              <span aria-hidden="true" className="text-lg">🎄</span>
+              <span className="text-[10px] font-semibold uppercase tracking-[0.22em] sm:text-xs">La magie de Noël à Sterling</span>
+              <span aria-hidden="true" className="text-lg">✨</span>
+              <span aria-hidden="true" className="text-lg">🎁</span>
+            </div>
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs uppercase tracking-[0.25em] text-gold-300">Case {activeItem.day} · {kindLabel[activeItem.kind]}</p>
@@ -289,7 +296,11 @@ export default function AdventCalendar({ playerId, displayName, onBack }: Props)
               </div>
               <button onClick={closeDetail} aria-label="Fermer" className="rounded-full border border-white/15 p-2 text-bone-300 hover:bg-white/10"><X className="h-4 w-4" /></button>
             </div>
-            <div className="mt-5 whitespace-pre-line rounded-2xl border border-gold-500/20 bg-gradient-to-br from-[#1a2731] to-[#141920] p-5 text-sm leading-7 text-bone-100 sm:text-base">{activeItem.text}</div>
+            <div className="mt-5 whitespace-pre-line rounded-2xl border border-[#b99a61]/30 bg-gradient-to-br from-[#1b2b30] via-[#18242a] to-[#17251f] p-5 text-sm leading-7 text-bone-100 shadow-inner sm:text-base">
+              <div className="mb-3 flex justify-center gap-2 text-sm" aria-hidden="true"><span>❄️</span><span>✦</span><span>🎄</span><span>✦</span><span>❄️</span></div>
+              {activeItem.text}
+              <div className="mt-4 flex justify-center gap-2 text-sm" aria-hidden="true"><span>🎁</span><span>✨</span><span>🎁</span></div>
+            </div>
 
             {activeItem.kind === 'quiz' && ownOpening?.answer_text && (
               <div className={`mt-5 rounded-2xl border p-4 ${ownOpening.is_correct ? 'border-emerald-400/40 bg-emerald-950/30' : 'border-amber-400/40 bg-amber-950/25'}`}>
