@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 
 import AppShell from '@/components/layout/AppShell';
@@ -198,6 +198,7 @@ export default function App() {
   const [adminPortalOpen, setAdminPortalOpen] = useState(false);
   const [adventOpen, setAdventOpen] = useState(false);
   const [newYearMessage, setNewYearMessage] = useState(false);
+  const newYearCheckedUserRef = useRef<string | null>(null);
   const [scoopNotificationCount, setScoopNotificationCount] = useState(0);
 
   const [players, setPlayers] = useState<Player[]>([]);
@@ -354,11 +355,12 @@ export default function App() {
   }, [isAdmin, mode, adminScoopOpen]);
 
   useEffect(() => {
-    if (!session) return;
+    if (!session || newYearCheckedUserRef.current === session.user.id) return;
 
     const localDate = new Date();
     if (localDate < new Date(2027, 0, 1)) return;
 
+    newYearCheckedUserRef.current = session.user.id;
     let mounted = true;
     supabase.rpc('claim_advent_new_year_message').then(({ data, error }) => {
       if (!mounted) return;
