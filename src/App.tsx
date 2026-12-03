@@ -214,6 +214,9 @@ export default function App() {
   const [form, setForm] = useState<CharacterForm>(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [savingCharacter, setSavingCharacter] = useState(false);
+  const [characterToDelete, setCharacterToDelete] = useState<Character | null>(null);
+  const [deletingCharacter, setDeletingCharacter] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   useEffect(() => {
     const {
@@ -656,20 +659,29 @@ export default function App() {
   };
 
   const handleDeleteCharacter = async (characterId: string) => {
-    if (!window.confirm('Veux-tu vraiment supprimer ce personnage ?')) return;
+    if (deletingCharacter) return;
 
+    setDeletingCharacter(true);
+    setDeleteError('');
     setCharacterError('');
     setCharacterMessage('');
 
-    const { error } = await supabase.rpc('admin_delete_character', {
+    const { data, error } = await supabase.rpc('admin_delete_character', {
       p_character_id: characterId,
     });
 
     if (error) {
       console.error('Erreur de suppression du personnage :', error);
-      setCharacterError(
+      setDeleteError(
         `Suppression impossible : ${error.message || 'erreur inconnue'}`
       );
+      setDeletingCharacter(false);
+      return;
+    }
+
+    if (data !== characterId) {
+      setDeleteError('La suppression n’a pas été confirmée par la base de données. Actualise la page avant de réessayer.');
+      setDeletingCharacter(false);
       return;
     }
 
@@ -681,6 +693,8 @@ export default function App() {
       resetCharacterForm();
     }
 
+    setCharacterToDelete(null);
+    setDeletingCharacter(false);
     setCharacterMessage('Personnage supprimé.');
   };
 
@@ -1427,7 +1441,10 @@ export default function App() {
                                   </button>
 
                                   <button
-                                    onClick={() => handleDeleteCharacter(character.id)}
+                                    onClick={() => {
+                                      setDeleteError('');
+                                      setCharacterToDelete(character);
+                                    }}
                                     className="rounded-lg border border-red-500/40 px-3 py-2 text-xs text-red-300"
                                   >
                                     Supprimer
@@ -1463,6 +1480,53 @@ export default function App() {
       ) : (
         <HomePage />
       )}
+    {characterToDelete && (
+      <div
+        className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-5"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="delete-character-title"
+      >
+        <div className="w-full max-w-md rounded-2xl border border-red-500/30 bg-ink-900 p-6 shadow-2xl">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-300">
+            Confirmation de suppression
+          </p>
+          <h2 id="delete-character-title" className="mt-3 text-xl font-semibold text-bone-100">
+            Supprimer {characterToDelete.first_name} {characterToDelete.name} ?
+          </h2>
+          <p className="mt-3 text-sm leading-6 text-bone-300">
+            Ce personnage sera définitivement retiré du dossier de son joueur. Cette action ne peut pas être annulée.
+          </p>
+          {deleteError && (
+            <p className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">
+              {deleteError}
+            </p>
+          )}
+          <div className="mt-6 flex flex-wrap justify-end gap-3">
+            <button
+              type="button"
+              disabled={deletingCharacter}
+              onClick={() => {
+                setCharacterToDelete(null);
+                setDeleteError('');
+              }}
+              className="rounded-lg border border-white/20 px-4 py-3 text-sm text-bone-200 disabled:opacity-50"
+            >
+              Annuler
+            </button>
+            <button
+              type="button"
+              disabled={deletingCharacter}
+              onClick={() => handleDeleteCharacter(characterToDelete.id)}
+              className="rounded-lg bg-red-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              {deletingCharacter ? 'Suppression…' : 'Confirmer la suppression'}
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+
     </AppShell>
   );
 }
