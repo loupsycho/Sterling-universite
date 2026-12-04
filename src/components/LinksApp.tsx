@@ -16,6 +16,8 @@ type Character = {
   avatar_url?: string | null;
   character_type?: string | null;
   sexual_orientation?: string | null;
+  age?: number | null;
+  created_at?: string | null;
 };
 
 type Props = {
@@ -337,6 +339,7 @@ export default function LinksApp({ characterId }: Props) {
   );
 
   const [announcementSearch, setAnnouncementSearch] = useState("");
+  const [expandedAnnouncementId, setExpandedAnnouncementId] = useState<string | null>(null);
   const [linksSearch, setLinksSearch] = useState("");
 
   const [presentation, setPresentation] = useState("");
@@ -390,7 +393,7 @@ export default function LinksApp({ characterId }: Props) {
       ] = await Promise.all([
         supabase
           .from("characters")
-          .select("id, first_name, name, avatar_url, character_type, sexual_orientation"),
+          .select("id, first_name, name, avatar_url, character_type, sexual_orientation, age, created_at"),
 
         supabase
           .from("link_announcements")
@@ -552,6 +555,28 @@ export default function LinksApp({ characterId }: Props) {
     setEditingAnnouncementId(null);
 
     notify(editingAnnouncementId ? "Ton annonce a été modifiée !" : "Ton annonce a été publiée !");
+    await loadData();
+  };
+
+  const bumpAnnouncement = async (announcement: any) => {
+    const lastBump = announcement.last_bumped_at
+      ? new Date(announcement.last_bumped_at).getTime()
+      : new Date(announcement.created_at).getTime();
+    const nextBump = lastBump + 30 * 24 * 60 * 60 * 1000;
+    if (Date.now() < nextBump) {
+      notify(`Tu pourras remonter ta demande le ${new Date(nextBump).toLocaleDateString("fr-FR")}.`, true);
+      return;
+    }
+    const { error } = await supabase
+      .from("link_announcements")
+      .update({ last_bumped_at: new Date().toISOString() })
+      .eq("id", announcement.id)
+      .eq("character_id", characterId);
+    if (error) {
+      notify(error.message, true);
+      return;
+    }
+    notify("Ta demande a été remontée !");
     await loadData();
   };
 
@@ -848,6 +873,15 @@ export default function LinksApp({ characterId }: Props) {
     const fullName = characterName(character).toLowerCase();
 
     return !search || fullName.includes(search);
+  }).sort((a, b) => {
+    const now = Date.now();
+    const aNew = now - new Date(characterMap.get(a.character_id)?.created_at ?? a.created_at).getTime() < 7 * 86400000;
+    const bNew = now - new Date(characterMap.get(b.character_id)?.created_at ?? b.created_at).getTime() < 7 * 86400000;
+    if (aNew !== bNew) return aNew ? -1 : 1;
+    const aBump = a.last_bumped_at ? new Date(a.last_bumped_at).getTime() : 0;
+    const bBump = b.last_bumped_at ? new Date(b.last_bumped_at).getTime() : 0;
+    if (aBump !== bBump) return bBump - aBump;
+    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
   });
 
   const filteredLinks = links.filter((link) => {
@@ -1102,13 +1136,14 @@ export default function LinksApp({ characterId }: Props) {
             </div>
           )}
 
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
           {filteredAnnouncements.map((announcement) => {
             const character = characterMap.get(announcement.character_id);
             const choices = (announcement.wanted_links ?? []) as LinkChoice[];
             const isMine = announcement.character_id === characterId;
 
             return (
-              <div key={announcement.id} style={panelStyle}>
+              <div key={announcement.id} style={{ ...panelStyle, marginBottom: 0, minWidth: 0 }}>
                 <div
                   style={{
                     display: "flex",
@@ -1116,7 +1151,7 @@ export default function LinksApp({ characterId }: Props) {
                     gap: 11,
                   }}
                 >
-                  <Avatar character={character} size={53} />
+                  <Avatar character={character} size={110} />
 
                   <div style={{ flex: 1 }}>
                     <div style={{ color: GOLD, fontWeight: 700 }}>
@@ -1127,6 +1162,7 @@ export default function LinksApp({ characterId }: Props) {
                         {characterStatus(character)}
                       </div>
                     )}
+                    {character?.age != null && <div style={{ color: "#aaa18f", fontSize: 11, marginTop: 3 }}>{character.age} ans</div>}
                     {character?.sexual_orientation && (
                       <div style={{ color: "#d4af62", fontSize: 11, marginTop: 4 }}>
                         Orientation sexuelle : {character.sexual_orientation}
@@ -1158,6 +1194,8 @@ export default function LinksApp({ characterId }: Props) {
                   )}
                 </div>
 
+                <button type="button" onClick={() => setExpandedAnnouncementId(expandedAnnouncementId === announcement.id ? null : announcement.id)} style={{ marginTop: 10, width: "100%", background: "transparent", color: GOLD, border: `1px solid ${BORDER}`, borderRadius: 8, padding: "8px 10px", cursor: "pointer" }}> {expandedAnnouncementId === announcement.id ? "Masquer la demande" : "Voir la demande de liens"} </button>
+                {expandedAnnouncementId === announcement.id && <div>
                 {announcement.presentation && (
                   <p
                     style={{
@@ -1284,9 +1322,23 @@ export default function LinksApp({ characterId }: Props) {
                     </div>
                   </div>
                 )}
+                </div>}
+                {isMine && (
+                  <div style={{ marginTop: 12 }}>
+                    <Button secondary onClick={() => bumpAnnouncement(announcement)}>
+                      Remonter ma demande
+                    </Button>
+                    <div style={{ color: "#9b927f", fontSize: 10, marginTop: 5 }}>
+                      {announcement.last_bumped_at
+                        ? `Dernière remontée : ${new Date(announcement.last_bumped_at).toLocaleDateString("fr-FR")}`
+                        : `Prochaine remontée : ${new Date(new Date(announcement.created_at).getTime() + 30 * 86400000).toLocaleDateString("fr-FR")}`}
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })}
+          </div>
 
         </>
       )}
