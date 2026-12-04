@@ -1072,7 +1072,17 @@ export default function LinksApp({ characterId }: Props) {
               {announcementView === "mine" ? "Ma demande de liens" : "Demandes de la communauté"}
             </div>
             {announcementView === "mine" && !editingAnnouncementId && (
-              <Button onClick={() => showAnnouncementForm ? cancelAnnouncementEdit() : setShowAnnouncementForm(true)}>
+              <Button
+                onClick={() => {
+                  if (showAnnouncementForm) {
+                    cancelAnnouncementEdit();
+                    return;
+                  }
+                  const ownAnnouncement = announcements.find((item) => item.character_id === characterId);
+                  if (ownAnnouncement) startEditingAnnouncement(ownAnnouncement);
+                  else setShowAnnouncementForm(true);
+                }}
+              >
                 {showAnnouncementForm ? "Fermer" : announcements.some((item) => item.character_id === characterId) ? "Modifier ma demande" : "+ Publier ma demande"}
               </Button>
             )}
