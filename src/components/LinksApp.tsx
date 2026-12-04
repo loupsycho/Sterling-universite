@@ -1179,7 +1179,7 @@ export default function LinksApp({ characterId }: Props) {
                   style={{ display: "block", width: "100%", padding: 0, border: 0, background: "transparent", color: "inherit", textAlign: "left", cursor: "pointer" }}
                 >
                   {character?.avatar_url ? (
-                    <img src={getDiscordCompatibleImageUrl(character.avatar_url)} alt={characterName(character)} style={{ display: "block", width: "100%", height: 220, objectFit: "cover", objectPosition: "center", borderRadius: 10, border: `1px solid ${BORDER}` }} />
+                    <img src={getDiscordCompatibleImageUrl(character.avatar_url)} alt={characterName(character)} style={{ display: "block", width: "100%", height: 280, objectFit: "contain", objectPosition: "center", background: "#0d0d0d", borderRadius: 10, border: `1px solid ${BORDER}` }} />
                   ) : (
                     <div style={{ width: "100%", height: 220, borderRadius: 10, border: `1px solid ${BORDER}`, background: "#29251c", display: "grid", placeItems: "center", color: GOLD, fontSize: 64, fontWeight: 700 }}>
                       {(character?.first_name?.[0] ?? "?").toUpperCase()}
@@ -1208,8 +1208,18 @@ export default function LinksApp({ characterId }: Props) {
                   </div>
                 )}
 
-                {expandedAnnouncementId === announcement.id && <div>
-                {announcement.presentation && (
+                {expandedAnnouncementId === announcement.id && (
+                  <div style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.82)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16, boxSizing: "border-box" }}>
+                    <div role="dialog" aria-modal="true" aria-label={`Demande de liens de ${characterName(character)}`} style={{ width: "100%", maxWidth: 620, maxHeight: "88dvh", overflowY: "auto", position: "relative", background: "#101b17", border: `1px solid ${BORDER}`, borderRadius: 18, padding: 22, boxSizing: "border-box", boxShadow: "0 20px 70px rgba(0,0,0,0.55)" }}>
+                      <button type="button" aria-label="Fermer" onClick={() => { setExpandedAnnouncementId(null); setRequestTarget(null); }} style={{ position: "absolute", top: 14, right: 14, width: 42, height: 42, borderRadius: 10, border: `1px solid ${BORDER}`, background: "#18211d", color: GOLD, fontSize: 28, lineHeight: 1, cursor: "pointer" }}>×</button>
+                      <div style={{ textAlign: "center", padding: "8px 36px 18px" }}>
+                        <div style={{ color: GOLD, fontSize: 10, fontWeight: 800, letterSpacing: 2, textTransform: "uppercase", marginBottom: 16 }}>Profil de recherche</div>
+                        <Avatar character={character} size={112} />
+                        <div style={{ color: "#f1e8d2", fontFamily: "Georgia, serif", fontSize: 30, fontWeight: 700, marginTop: 10 }}>{characterName(character)}</div>
+                        <div style={{ color: "#c5bdaf", fontSize: 13, marginTop: 5 }}>{characterStatus(character) || "Personnage"}{character?.age != null ? ` · ${character.age} ans` : ""}</div>
+                        {character?.sexual_orientation && <div style={{ color: "#aaa18f", fontSize: 12, marginTop: 5 }}>Orientation : {character.sexual_orientation}</div>}
+                      </div>
+                      {announcement.presentation && (
                   <p
                     style={{
                       whiteSpace: "pre-wrap",
@@ -1335,7 +1345,9 @@ export default function LinksApp({ characterId }: Props) {
                     </div>
                   </div>
                 )}
-                </div>}
+                    </div>
+                  </div>
+                )}
                 {isMine && (
                   <div style={{ marginTop: 12 }}>
                     {(() => {
