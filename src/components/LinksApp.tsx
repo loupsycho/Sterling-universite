@@ -66,8 +66,26 @@ function characterName(character?: Character | null) {
 
 function characterStatus(character?: Character | null) {
   if (character?.character_type === "Étudiant(e)") return "Étudiant";
-  if (character?.character_type === "Membre du personnel") return "Membre du personnel";
+  if (character?.character_type === "Membre du personnel") return "Professionnel";
   return "";
+}
+
+function isWithinDays(value: string | null | undefined, days: number) {
+  if (!value) return false;
+  const timestamp = new Date(value).getTime();
+  const elapsed = Date.now() - timestamp;
+  return Number.isFinite(timestamp) && elapsed >= 0 && elapsed < days * 86400000;
+}
+
+function nextMonthlyBump(value: string) {
+  const date = new Date(value);
+  const day = date.getDate();
+  const next = new Date(date);
+  next.setDate(1);
+  next.setMonth(next.getMonth() + 1);
+  const lastDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
+  next.setDate(Math.min(day, lastDay));
+  return next;
 }
 
 function Avatar({
@@ -339,6 +357,7 @@ export default function LinksApp({ characterId }: Props) {
   );
 
   const [announcementSearch, setAnnouncementSearch] = useState("");
+  const [announcementView, setAnnouncementView] = useState<"discover" | "mine">("discover");
   const [expandedAnnouncementId, setExpandedAnnouncementId] = useState<string | null>(null);
   const [linksSearch, setLinksSearch] = useState("");
 
@@ -559,12 +578,10 @@ export default function LinksApp({ characterId }: Props) {
   };
 
   const bumpAnnouncement = async (announcement: any) => {
-    const lastBump = announcement.last_bumped_at
-      ? new Date(announcement.last_bumped_at).getTime()
-      : new Date(announcement.created_at).getTime();
-    const nextBump = lastBump + 30 * 24 * 60 * 60 * 1000;
-    if (Date.now() < nextBump) {
-      notify(`Tu pourras remonter ta demande le ${new Date(nextBump).toLocaleDateString("fr-FR")}.`, true);
+    const lastActivity = announcement.last_bumped_at ?? announcement.created_at;
+    const nextBump = nextMonthlyBump(lastActivity);
+    if (Date.now() < nextBump.getTime()) {
+      notify(`Tu pourras remonter ta demande le ${nextBump.toLocaleDateString("fr-FR")}.`, true);
       return;
     }
     const { error } = await supabase
@@ -871,18 +888,27 @@ export default function LinksApp({ characterId }: Props) {
     const character = characterMap.get(announcement.character_id);
     const search = announcementSearch.toLowerCase().trim();
     const fullName = characterName(character).toLowerCase();
-
     return !search || fullName.includes(search);
   }).sort((a, b) => {
-    const now = Date.now();
-    const aNew = now - new Date(characterMap.get(a.character_id)?.created_at ?? a.created_at).getTime() < 7 * 86400000;
-    const bNew = now - new Date(characterMap.get(b.character_id)?.created_at ?? b.created_at).getTime() < 7 * 86400000;
-    if (aNew !== bNew) return aNew ? -1 : 1;
+    const aNewCharacter = isWithinDays(characterMap.get(a.character_id)?.created_at, 7);
+    const bNewCharacter = isWithinDays(characterMap.get(b.character_id)?.created_at, 7);
+    if (aNewCharacter !== bNewCharacter) return aNewCharacter ? -1 : 1;
+
+    const aNewRequest = isWithinDays(a.created_at, 7);
+    const bNewRequest = isWithinDays(b.created_at, 7);
+    if (aNewRequest !== bNewRequest) return aNewRequest ? -1 : 1;
+
     const aBump = a.last_bumped_at ? new Date(a.last_bumped_at).getTime() : 0;
     const bBump = b.last_bumped_at ? new Date(b.last_bumped_at).getTime() : 0;
     if (aBump !== bBump) return bBump - aBump;
     return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
   });
+
+  const visibleAnnouncements = filteredAnnouncements.filter((announcement) =>
+    announcementView === "mine"
+      ? announcement.character_id === characterId
+      : announcement.character_id !== characterId
+  );
 
   const filteredLinks = links.filter((link) => {
     const otherId =
@@ -928,7 +954,7 @@ export default function LinksApp({ characterId }: Props) {
   });
 
   const tabItems = [
-    { id: "announcements", label: "Les annonces", icon: "✦" },
+    { id: "announcements", label: "Demandes de liens", icon: "✦" },
     { id: "received", label: "Demandes reçues", icon: "♡" },
     { id: "links", label: "Mes liens", icon: "♧" },
     { id: "discussions", label: "Discussions", icon: "✉" },
@@ -1032,35 +1058,27 @@ export default function LinksApp({ characterId }: Props) {
 
       {tab === "announcements" && (
         <>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              gap: 10,
-              alignItems: "center",
-              marginBottom: 13,
-            }}
-          >
-            <div style={{ color: GOLD, fontWeight: 700 }}>
-              Fil des annonces
-            </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, marginBottom: 16 }}>
+            <button type="button" onClick={() => { setAnnouncementView("discover"); setShowAnnouncementForm(false); setRequestTarget(null); }} style={{ padding: "11px 8px", borderRadius: 9, border: `1px solid ${announcementView === "discover" ? GOLD : BORDER}`, background: announcementView === "discover" ? "rgba(212,175,98,0.13)" : PANEL, color: announcementView === "discover" ? GOLD : "#c7c0b3", fontWeight: 700, cursor: "pointer" }}>
+              Découvrir les demandes
+            </button>
+            <button type="button" onClick={() => setAnnouncementView("mine")} style={{ padding: "11px 8px", borderRadius: 9, border: `1px solid ${announcementView === "mine" ? GOLD : BORDER}`, background: announcementView === "mine" ? "rgba(212,175,98,0.13)" : PANEL, color: announcementView === "mine" ? GOLD : "#c7c0b3", fontWeight: 700, cursor: "pointer" }}>
+              Ma demande de liens
+            </button>
+          </div>
 
-            {!editingAnnouncementId && (
-              <Button
-                onClick={() => {
-                  if (showAnnouncementForm) {
-                    cancelAnnouncementEdit();
-                  } else {
-                    setShowAnnouncementForm(true);
-                  }
-                }}
-              >
-                {showAnnouncementForm ? "Fermer" : "+ Créer une annonce"}
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", marginBottom: 13 }}>
+            <div style={{ color: GOLD, fontWeight: 700 }}>
+              {announcementView === "mine" ? "Ma demande de liens" : "Demandes de la communauté"}
+            </div>
+            {announcementView === "mine" && !editingAnnouncementId && (
+              <Button onClick={() => showAnnouncementForm ? cancelAnnouncementEdit() : setShowAnnouncementForm(true)}>
+                {showAnnouncementForm ? "Fermer" : announcements.some((item) => item.character_id === characterId) ? "Modifier ma demande" : "+ Publier ma demande"}
               </Button>
             )}
           </div>
 
-          {showAnnouncementForm && (
+          {showAnnouncementForm && announcementView === "mine" && (
             <div style={panelStyle}>
               <h3 style={{ color: GOLD, marginTop: 0 }}>
                 {editingAnnouncementId ? "Modifier mon annonce" : "Créer mon annonce"}
@@ -1124,7 +1142,7 @@ export default function LinksApp({ characterId }: Props) {
             />
           </div>
 
-          {filteredAnnouncements.length === 0 && (
+          {visibleAnnouncements.length === 0 && (
             <div
               style={{
                 ...panelStyle,
@@ -1132,69 +1150,54 @@ export default function LinksApp({ characterId }: Props) {
                 textAlign: "center",
               }}
             >
-              Aucune annonce pour le moment.
+              {announcementView === "mine" ? "Tu n'as pas encore publié de demande de liens." : "Aucune demande de liens pour le moment."}
             </div>
           )}
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
-          {filteredAnnouncements.map((announcement) => {
+          {visibleAnnouncements.map((announcement) => {
             const character = characterMap.get(announcement.character_id);
             const choices = (announcement.wanted_links ?? []) as LinkChoice[];
             const isMine = announcement.character_id === characterId;
 
             return (
               <div key={announcement.id} style={{ ...panelStyle, marginBottom: 0, minWidth: 0 }}>
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 11,
-                  }}
+                <button
+                  type="button"
+                  onClick={() => setExpandedAnnouncementId(expandedAnnouncementId === announcement.id ? null : announcement.id)}
+                  aria-expanded={expandedAnnouncementId === announcement.id}
+                  style={{ display: "block", width: "100%", padding: 0, border: 0, background: "transparent", color: "inherit", textAlign: "left", cursor: "pointer" }}
                 >
-                  <Avatar character={character} size={110} />
-
-                  <div style={{ flex: 1 }}>
-                    <div style={{ color: GOLD, fontWeight: 700 }}>
-                      {characterName(character)}
-                    </div>
-                    {characterStatus(character) && (
-                      <div style={{ color: "#aaa18f", fontSize: 11, marginTop: 3 }}>
-                        {characterStatus(character)}
-                      </div>
-                    )}
-                    {character?.age != null && <div style={{ color: "#aaa18f", fontSize: 11, marginTop: 3 }}>{character.age} ans</div>}
-                    {character?.sexual_orientation && (
-                      <div style={{ color: "#d4af62", fontSize: 11, marginTop: 4 }}>
-                        Orientation sexuelle : {character.sexual_orientation}
-                      </div>
-                    )}
-
-                    <div style={{ color: "#8f887b", fontSize: 11 }}>
-                      {new Date(
-                        announcement.created_at,
-                      ).toLocaleDateString("fr-FR")}
-                    </div>
-                  </div>
-
-                  {isMine && (
-                    <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
-                      <Button
-                        secondary
-                        onClick={() => startEditingAnnouncement(announcement)}
-                      >
-                        Modifier
-                      </Button>
-                      <Button
-                        secondary
-                        onClick={() => deleteAnnouncement(announcement.id)}
-                      >
-                        Supprimer
-                      </Button>
+                  {character?.avatar_url ? (
+                    <img src={getDiscordCompatibleImageUrl(character.avatar_url)} alt={characterName(character)} style={{ display: "block", width: "100%", height: 220, objectFit: "cover", objectPosition: "center", borderRadius: 10, border: `1px solid ${BORDER}` }} />
+                  ) : (
+                    <div style={{ width: "100%", height: 220, borderRadius: 10, border: `1px solid ${BORDER}`, background: "#29251c", display: "grid", placeItems: "center", color: GOLD, fontSize: 64, fontWeight: 700 }}>
+                      {(character?.first_name?.[0] ?? "?").toUpperCase()}
                     </div>
                   )}
-                </div>
+                  <div style={{ marginTop: 10 }}>
+                    <div style={{ color: GOLD, fontWeight: 700, fontSize: 15, lineHeight: 1.3 }}>{characterName(character)}</div>
+                    <div style={{ color: "#aaa18f", fontSize: 11, marginTop: 4 }}>
+                      {[characterStatus(character), character?.age != null ? `${character.age} ans` : null].filter(Boolean).join(" · ") || "Personnage"}
+                    </div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 8 }}>
+                      {isWithinDays(character?.created_at, 7) && <span style={{ borderRadius: 20, padding: "4px 8px", background: "rgba(72,150,105,0.16)", border: "1px solid rgba(72,150,105,0.45)", color: "#9bd5ae", fontSize: 10, fontWeight: 700 }}>Nouveau personnage</span>}
+                      {isWithinDays(announcement.created_at, 7) && <span style={{ borderRadius: 20, padding: "4px 8px", background: "rgba(212,175,98,0.13)", border: `1px solid ${BORDER}`, color: GOLD, fontSize: 10, fontWeight: 700 }}>Nouvelle demande</span>}
+                      {announcement.last_bumped_at && <span style={{ borderRadius: 20, padding: "4px 8px", background: "rgba(111,153,205,0.14)", border: "1px solid rgba(111,153,205,0.4)", color: "#a9c8ef", fontSize: 10, fontWeight: 700 }}>Remonter</span>}
+                    </div>
+                    <div style={{ color: "#8f887b", fontSize: 10, marginTop: 8 }}>
+                      {expandedAnnouncementId === announcement.id ? "Masquer la demande" : "Ouvrir la demande de liens"}
+                    </div>
+                  </div>
+                </button>
 
-                <button type="button" onClick={() => setExpandedAnnouncementId(expandedAnnouncementId === announcement.id ? null : announcement.id)} style={{ marginTop: 10, width: "100%", background: "transparent", color: GOLD, border: `1px solid ${BORDER}`, borderRadius: 8, padding: "8px 10px", cursor: "pointer" }}> {expandedAnnouncementId === announcement.id ? "Masquer la demande" : "Voir la demande de liens"} </button>
+                {isMine && (
+                  <div style={{ display: "flex", gap: 7, flexWrap: "wrap", marginTop: 11 }}>
+                    <Button secondary onClick={() => startEditingAnnouncement(announcement)}>Modifier</Button>
+                    <Button secondary onClick={() => deleteAnnouncement(announcement.id)}>Supprimer</Button>
+                  </div>
+                )}
+
                 {expandedAnnouncementId === announcement.id && <div>
                 {announcement.presentation && (
                   <p
@@ -1325,14 +1328,20 @@ export default function LinksApp({ characterId }: Props) {
                 </div>}
                 {isMine && (
                   <div style={{ marginTop: 12 }}>
-                    <Button secondary onClick={() => bumpAnnouncement(announcement)}>
-                      Remonter ma demande
-                    </Button>
-                    <div style={{ color: "#9b927f", fontSize: 10, marginTop: 5 }}>
-                      {announcement.last_bumped_at
-                        ? `Dernière remontée : ${new Date(announcement.last_bumped_at).toLocaleDateString("fr-FR")}`
-                        : `Prochaine remontée : ${new Date(new Date(announcement.created_at).getTime() + 30 * 86400000).toLocaleDateString("fr-FR")}`}
-                    </div>
+                    {(() => {
+                      const nextBump = nextMonthlyBump(announcement.last_bumped_at ?? announcement.created_at);
+                      const canBump = Date.now() >= nextBump.getTime();
+                      return (
+                        <>
+                          <Button secondary disabled={!canBump} onClick={() => bumpAnnouncement(announcement)}>
+                            {canBump ? "Remonter ma demande" : "Remontée déjà effectuée"}
+                          </Button>
+                          <div style={{ color: "#9b927f", fontSize: 10, marginTop: 5 }}>
+                            {canBump ? "Tu peux remonter ta demande maintenant." : `Prochaine remontée possible le ${nextBump.toLocaleDateString("fr-FR")}`}
+                          </div>
+                        </>
+                      );
+                    })()}
                   </div>
                 )}
               </div>
