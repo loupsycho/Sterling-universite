@@ -541,19 +541,6 @@ export default function PlayerSpace({ playerId, displayName }: Props) {
     setAvatarError('');
     setAvatarMessage('');
 
-    const allowedTypes = [
-      'image/jpeg',
-      'image/png',
-      'image/webp',
-    ];
-
-    if (!allowedTypes.includes(file.type)) {
-      setAvatarError(
-        'Choisis une image au format JPG, PNG ou WebP.'
-      );
-      return;
-    }
-
     if (file.size > 5 * 1024 * 1024) {
       setAvatarError(
         'La photo ne doit pas dépasser 5 Mo.'
@@ -600,19 +587,47 @@ export default function PlayerSpace({ playerId, displayName }: Props) {
 
       const croppedBlob = await new Promise<Blob>(
         (resolve, reject) => {
-          canvas.toBlob(
-            (blob) => {
-              if (blob) resolve(blob);
-              else
-                reject(
-                  new Error(
-                    "Impossible de créer l'image recadrée."
-                  )
-                );
-            },
-            'image/jpeg',
-            0.92
-          );
+          const fallbackToDataUrl = () => {
+            try {
+              const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+              const base64 = dataUrl.split(',')[1];
+
+              if (!base64) throw new Error('Conversion impossible.');
+
+              const binary = atob(base64);
+              const bytes = new Uint8Array(binary.length);
+
+              for (let index = 0; index < binary.length; index++) {
+                bytes[index] = binary.charCodeAt(index);
+              }
+
+              resolve(new Blob([bytes], { type: 'image/jpeg' }));
+            } catch {
+              reject(
+                new Error(
+                  "Impossible de convertir cette photo. Essaie une image JPG ou PNG."
+                )
+              );
+            }
+          };
+
+          if (typeof canvas.toBlob !== 'function') {
+            fallbackToDataUrl();
+            return;
+          }
+
+          try {
+            canvas.toBlob(
+              (blob) => {
+                if (blob) resolve(blob);
+                else fallbackToDataUrl();
+              },
+              'image/jpeg',
+              0.9
+            );
+          } catch {
+            fallbackToDataUrl();
+          }
         }
       );
 
@@ -705,16 +720,11 @@ export default function PlayerSpace({ playerId, displayName }: Props) {
     setAvatarError('');
     setAvatarMessage('');
 
-    const allowedTypes = [
-      'image/jpeg',
-      'image/png',
-      'image/webp',
-    ];
+    const knownImageExtension = /\.(jpe?g|png|webp|avif|gif|heic|heif)$/i.test(file.name);
+    const isImage = file.type.startsWith('image/') || knownImageExtension;
 
-    if (!allowedTypes.includes(file.type)) {
-      setAvatarError(
-        'Choisis une image au format JPG, PNG ou WebP.'
-      );
+    if (!isImage) {
+      setAvatarError('Choisis un fichier image (JPG, PNG ou WebP).');
       return;
     }
 
@@ -1166,7 +1176,7 @@ export default function PlayerSpace({ playerId, displayName }: Props) {
 
                   <input
                     type="file"
-                    accept="image/jpeg,image/png,image/webp"
+                    accept="image/*"
                     disabled={avatarLoading}
                     className="hidden"
                     onChange={(event) => {
@@ -1203,7 +1213,7 @@ export default function PlayerSpace({ playerId, displayName }: Props) {
                 )}
 
                 <p className="mt-3 text-xs text-bone-500">
-                  Formats acceptés : JPG, PNG et WebP. Taille maximale : 5 Mo.
+                  Formats acceptés : images compatibles avec ton appareil (JPG, PNG, WebP…). Taille maximale : 5 Mo.
                 </p>
               </div>
 
@@ -1408,9 +1418,29 @@ export default function PlayerSpace({ playerId, displayName }: Props) {
                   src={cropUrl}
                   alt="Aperçu du recadrage"
                   onLoad={handleCropImageLoad}
-                  onError={() =>
-                    setAvatarError("L'aperçu de cette photo n'a pas pu être chargé. Essaie une autre image.")
-                  }
+                  onError={() => {
+                    if (cropUrl.startsWith('blob:') && cropFile) {
+                      const reader = new FileReader();
+
+                      reader.onload = () => {
+                        if (typeof reader.result === 'string') {
+                          URL.revokeObjectURL(cropUrl);
+                          setCropUrl(reader.result);
+                        } else {
+                          setAvatarError("Cette image ne peut pas être ouverte. Essaie de l'enregistrer en JPG ou PNG.");
+                        }
+                      };
+
+                      reader.onerror = () => {
+                        setAvatarError("Cette image n'est pas lisible par ton navigateur. Essaie de l'enregistrer en JPG ou PNG.");
+                      };
+
+                      reader.readAsDataURL(cropFile);
+                      return;
+                    }
+
+                    setAvatarError("Cette image n'est pas lisible par ton navigateur. Essaie de l'enregistrer en JPG ou PNG.");
+                  }}
                   draggable={false}
                   style={{
                     position: 'absolute',
