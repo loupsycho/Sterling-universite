@@ -189,6 +189,7 @@ export default function App() {
   const [accessLoading, setAccessLoading] = useState(false);
 
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isPrimaryAdmin, setIsPrimaryAdmin] = useState(false);
   const [registrationStatus, setRegistrationStatus] =
     useState<RegistrationStatus | null>(null);
 
@@ -238,6 +239,7 @@ export default function App() {
         setMode('choice');
         setModeReady(false);
         setIsAdmin(false);
+        setIsPrimaryAdmin(false);
         setRegistrationStatus(null);
       }
     });
@@ -271,6 +273,7 @@ export default function App() {
     const loadAccess = async () => {
       if (!session) {
         setIsAdmin(false);
+        setIsPrimaryAdmin(false);
         setRegistrationStatus(null);
         setAccessLoading(false);
         return;
@@ -278,13 +281,17 @@ export default function App() {
 
       setAccessLoading(true);
 
-      const { data: adminData, error: adminError } =
-        await supabase.rpc('is_admin');
+      const [{ data: adminData, error: adminError }, { data: primaryAdminData, error: primaryAdminError }] =
+        await Promise.all([
+          supabase.rpc('is_admin'),
+          supabase.rpc('is_primary_admin'),
+        ]);
 
       if (!mounted) return;
 
       const admin = !adminError && adminData === true;
       setIsAdmin(admin);
+      setIsPrimaryAdmin(!primaryAdminError && primaryAdminData === true);
 
       if (admin) {
         setRegistrationStatus('approved');
@@ -1005,15 +1012,17 @@ export default function App() {
                         Accepter
                       </button>
 
-                      <button
-                        disabled={updatingId === player.id}
-                        onClick={() =>
-                          handlePlayerStatus(player.id, 'rejected')
-                        }
-                        className="rounded-lg border border-red-500/40 px-4 py-2 text-sm text-red-300 disabled:opacity-50"
-                      >
-                        Refuser
-                      </button>
+                      {isPrimaryAdmin && (
+                        <button
+                          disabled={updatingId === player.id}
+                          onClick={() =>
+                            handlePlayerStatus(player.id, 'rejected')
+                          }
+                          className="rounded-lg border border-red-500/40 px-4 py-2 text-sm text-red-300 disabled:opacity-50"
+                        >
+                          Refuser
+                        </button>
+                      )}
                     </div>
                   </article>
                 ))}
@@ -1045,15 +1054,17 @@ export default function App() {
                   </div>
 
                   {player.registration_status === 'approved' ? (
-                    <button
-                      disabled={updatingId === player.id}
-                      onClick={() =>
-                        handlePlayerStatus(player.id, 'rejected')
-                      }
-                      className="rounded-lg border border-red-500/40 px-3 py-2 text-xs text-red-300 disabled:opacity-50"
-                    >
-                      Refuser l'accès
-                    </button>
+                    isPrimaryAdmin ? (
+                      <button
+                        disabled={updatingId === player.id}
+                        onClick={() =>
+                          handlePlayerStatus(player.id, 'rejected')
+                        }
+                        className="rounded-lg border border-red-500/40 px-3 py-2 text-xs text-red-300 disabled:opacity-50"
+                      >
+                        Refuser l'accès
+                      </button>
+                    ) : null
                   ) : (
                     <button
                       disabled={updatingId === player.id}
