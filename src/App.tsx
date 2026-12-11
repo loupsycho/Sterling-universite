@@ -516,6 +516,11 @@ export default function App() {
   };
 
   const handleActivityToggle = (activity: string) => {
+    if (!form.extracurricular_activities.includes(activity) && form.extracurricular_activities.length >= 5) {
+      setCharacterError('Un personnage peut avoir jusqu’à 5 activités extrascolaires.');
+      return;
+    }
+    setCharacterError('');
     setForm((current) => {
       const selected = current.extracurricular_activities.includes(activity)
         ? current.extracurricular_activities.filter((item) => item !== activity)
@@ -1451,10 +1456,13 @@ export default function App() {
                                     {character.age ? `${character.age} ans` : 'Âge non renseigné'}
                                   </p>
 
-                                  {character.extracurricular_activity && (
+                                  {(character.extracurricular_activities?.length || character.extracurricular_activity) && (
                                     <p className="mt-1 text-xs text-bone-400">
-                                      Activité : {character.extracurricular_activity}
+                                      Activités : {(character.extracurricular_activities?.length ? character.extracurricular_activities : [character.extracurricular_activity]).join(', ')}
                                     </p>
+                                  )}
+                                  {character.sonority && (
+                                    <p className="mt-1 text-xs text-gold-300">Sonorité : {character.sonority}</p>
                                   )}
 
                                   {character.study_program && (
