@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ChangeEvent } from 'react';
 import { supabase } from '@/lib/supabase';
+import { getDiscordCompatibleImageUrl } from '@/lib/imageUrls';
 
 type EventRow = {
   id: string;
@@ -304,7 +305,7 @@ export default function UniversityEventsAdmin() {
           <p className="text-xs text-bone-400">JPG, PNG ou WEBP · 10 Mo maximum. L’image sera préparée puis stockée directement sur Sterling.</p>
           {preview && (
             <div className="space-y-2">
-              <img src={preview} alt="Aperçu de l’affiche" className="max-h-64 w-full rounded-xl border border-gold-500/20 object-cover" />
+              <img src={getDiscordCompatibleImageUrl(preview)} alt="Aperçu de l’affiche" className="max-h-64 w-full rounded-xl border border-gold-500/20 object-cover" />
               <button
                 type="button"
                 onClick={() => {
@@ -360,7 +361,7 @@ export default function UniversityEventsAdmin() {
               <article key={event.id} className="rounded-xl border border-gold-500/20 bg-ink-900/60 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex min-w-0 gap-3">
-                    {event.banner_url && <img src={event.banner_url} alt="" className="h-16 w-16 rounded-lg object-cover" />}
+                    {event.banner_url && <img src={getDiscordCompatibleImageUrl(event.banner_url)} alt="" className="h-16 w-16 rounded-lg object-cover" />}
                     <div>
                       <p className="font-semibold text-bone-100">{event.title}</p>
                       <p className="mt-1 text-xs text-bone-400">{new Date(event.starts_at).toLocaleString('fr-FR')} · {event.location || 'Lieu à préciser'}</p>
