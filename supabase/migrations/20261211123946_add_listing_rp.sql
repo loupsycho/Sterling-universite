@@ -98,15 +98,48 @@ begin
  return jsonb_build_object('success',true);
 end;$$;
 
-create or replace function public.get_admin_rp_listing() returns jsonb language plpgsql stable security definer set search_path='' as $$
+create or replace function public.get_admin_rp_listing()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare r jsonb;
 begin
  if not public.is_admin() then raise exception 'Accès réservé à l’administration.'; end if;
  select jsonb_build_object(
- 'players',coalesce((select jsonb_agg(jsonb_build_object('id',p.id,'discord_username',p.discord_username,'characters',coalesce((select jsonb_agg(jsonb_build_object('id',c.id,'name',c.name,'first_name',c.first_name) order by c.first_name,c.name) from public.characters c where c.player_id=p.id),'[]'::jsonb)) order by p.discord_username from public.players p where p.registration_status='approved' and exists(select 1 from public.characters c where c.player_id=p.id)),'[]'::jsonb),
- 'sessions',coalesce((select jsonb_agg(jsonb_build_object('id',s.id,'status',s.status,'location',s.location,'created_at',s.created_at,'updated_at',s.updated_at,'finished_at',s.finished_at,'participants',coalesce((select jsonb_agg(jsonb_build_object('id',rp.id,'character_id',rp.character_id,'character_name',rp.character_name,'first_name',rp.first_name,'player_id',rp.player_id,'discord_username',rp.discord_username,'joined_at',rp.joined_at,'left_at',rp.left_at) order by rp.joined_at) from public.rp_participants rp where rp.session_id=s.id),'[]'::jsonb),'events',coalesce((select jsonb_agg(jsonb_build_object('id',ev.id,'action',ev.action,'actor_character_name',ev.actor_character_name,'actor_first_name',ev.actor_first_name,'details',ev.details,'created_at',ev.created_at) order by ev.created_at) from public.rp_session_events ev where ev.session_id=s.id),'[]'::jsonb)) order by s.created_at desc from public.rp_sessions s),'[]'::jsonb)
- ) into r; return r;
-end;$$;
+  'players', coalesce((
+    select jsonb_agg(
+      jsonb_build_object(
+        'id', p.id,
+        'discord_username', p.discord_username,
+        'characters', coalesce((
+          select jsonb_agg(jsonb_build_object('id',c.id,'name',c.name,'first_name',c.first_name) order by c.first_name,c.name)
+          from public.characters c where c.player_id=p.id
+        ), '[]'::jsonb)
+      ) order by p.discord_username
+    )
+    from public.players p
+    where p.registration_status='approved'
+      and exists(select 1 from public.characters c where c.player_id=p.id)
+  ), '[]'::jsonb),
+  'sessions', coalesce((
+    select jsonb_agg(
+      jsonb_build_object(
+        'id',s.id,'status',s.status,'location',s.location,'created_at',s.created_at,
+        'updated_at',s.updated_at,'finished_at',s.finished_at,
+        'participants',coalesce((
+          select jsonb_agg(jsonb_build_object('id',rp.id,'character_id',rp.character_id,'character_name',rp.character_name,'first_name',rp.first_name,'player_id',rp.player_id,'discord_username',rp.discord_username,'joined_at',rp.joined_at,'left_at',rp.left_at) order by rp.joined_at)
+          from public.rp_participants rp where rp.session_id=s.id
+        ),'[]'::jsonb),
+        'events',coalesce((
+          select jsonb_agg(jsonb_build_object('id',ev.id,'action',ev.action,'actor_character_name',ev.actor_character_name,'actor_first_name',ev.actor_first_name,'details',ev.details,'created_at',ev.created_at) order by ev.created_at)
+          from public.rp_session_events ev where ev.session_id=s.id
+        ),'[]'::jsonb)
+      ) order by s.created_at desc
+    )
+    from public.rp_sessions s
+  ), '[]'::jsonb)
+ ) into r;
+ return r;
+end;
+$$;
 
 revoke all on function public.rp_archive_participants_after_finish() from public,anon,authenticated;
 revoke all on function public.get_character_rp_listing(uuid) from public,anon;
