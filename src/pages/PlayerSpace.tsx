@@ -60,7 +60,8 @@ type NotificationApp =
   | 'agenda'
   | 'links'
   | 'listing'
-  | 'sterling_portal';
+  | 'sterling_portal'
+  | 'events';
 
 type NotificationCounts = Record<NotificationApp, number>;
 
@@ -83,6 +84,7 @@ const EMPTY_NOTIFICATION_COUNTS: NotificationCounts = {
   links: 0,
   listing: 0,
   sterling_portal: 0,
+  events: 0,
 };
 
 function getSavedSession(playerId: string): SavedSession {
@@ -481,6 +483,7 @@ export default function PlayerSpace({ playerId, displayName }: Props) {
         links: 0,
         listing: 0,
         sterling_portal: 0,
+        events: 0,
       };
 
       (data || []).forEach((notification) => {
@@ -1326,9 +1329,10 @@ export default function PlayerSpace({ playerId, displayName }: Props) {
 
                   <button
                     type="button"
-                    onClick={() => setActiveApp('events')}
+                    onClick={() => void openNotifiedApp('events')}
                     className="group relative flex min-h-[124px] flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl border border-[#8b744b]/35 bg-gradient-to-b from-[#181715] to-[#0b0b0a] p-5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] transition duration-300 hover:-translate-y-0.5 hover:border-[#d2b477]/65 hover:shadow-[0_10px_28px_rgba(0,0,0,0.35)]"
                   >
+                    {notificationCounts.events > 0 && <span className="absolute right-3 top-3 rounded-full bg-red-600 px-2 py-1 text-xs font-bold text-white">{notificationCounts.events}</span>}
                     <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#b99a61]/30 bg-[#c6a15b]/[0.07] text-[#d8bc80] transition group-hover:border-[#d8bc80]/60 group-hover:bg-[#c6a15b]/[0.13]"><Sparkles size={30} strokeWidth={1.5} /></span>
                     <p className="mt-3 text-sm font-medium text-bone-100">Événements</p>
                   </button>
