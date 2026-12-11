@@ -64,8 +64,8 @@ export default function ListingRP({characterId}:{characterId:string}) {
   async function start(rpType:'normal'|'event'){
     if(!selected.length||!location.trim())return;
     setSaving(true);setError('');setNotice('');
-    const {error:e}=await supabase.rpc('start_rp',{p_character_id:characterId,p_participant_character_ids:selected,p_location:location.trim(),p_rp_type:rpType});
-    if(e)setError(e.message);else{setSelected([]);setLocation('');setNotice('RP enregistré et synchronisé avec tous les participants.');await load();}
+    const {data:sessionId,error:e}=await supabase.rpc('start_rp',{p_character_id:characterId,p_participant_character_ids:selected,p_location:location.trim(),p_rp_type:rpType});
+    if(e)setError(e.message);else{setSelected([]);setLocation('');setSelectedActiveSessionId(sessionId as string);setNotice('RP enregistré et synchronisé avec tous les participants.');await load();}
     setSaving(false);
   }
   function openChange(){if(!active)return;setChangeLocation(active.location);setAdded([]);setRemoved([]);setChanging(true);setError('');}
