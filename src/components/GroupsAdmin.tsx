@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ImagePlus, Loader2, RefreshCw, Save } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { getDiscordCompatibleImageUrl } from '@/lib/imageUrls';
 
 type Group = { id: string; name: string; group_type: 'personal' | 'mandatory'; category_key: string | null; image_url: string | null };
 
@@ -113,7 +114,7 @@ export default function GroupsAdmin() {
               <article key={group.id} className="rounded-2xl border border-gold-500/20 bg-ink-900/70 p-4">
                 <div className="flex items-center gap-3">
                   <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-gold-500/30 bg-black">
-                    {preview ? <img src={preview} alt={group.name} className="h-full w-full object-cover"/> : <div className="flex h-full items-center justify-center text-gold-300"><ImagePlus/></div>}
+                    {preview ? <img src={getDiscordCompatibleImageUrl(preview)} alt={group.name} className="h-full w-full object-cover"/> : <div className="flex h-full items-center justify-center text-gold-300"><ImagePlus/></div>}
                   </div>
                   <div className="min-w-0">
                     <h2 className="font-semibold text-bone-100">{group.name}</h2>
