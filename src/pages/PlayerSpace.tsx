@@ -1,5 +1,15 @@
 
 import { useEffect, useRef, useState } from 'react';
+import {
+  Camera,
+  CalendarDays,
+  ContactRound,
+  GraduationCap,
+  Link2,
+  Mail,
+  Newspaper,
+  Sparkles,
+} from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { getDiscordCompatibleImageUrl } from '@/lib/imageUrls';
 import ContactsApp from '@/components/ContactsApp';
@@ -1229,9 +1239,9 @@ export default function PlayerSpace({ playerId, displayName }: Props) {
                   <button
                     type="button"
                     onClick={() => setActiveApp('contacts')}
-                    className="relative rounded-2xl border border-gold-500/30 bg-ink-950 p-5 transition hover:bg-gold-500/10"
+                    className="group relative flex min-h-[124px] flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl border border-[#8b744b]/35 bg-gradient-to-b from-[#181715] to-[#0b0b0a] p-5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] transition duration-300 hover:-translate-y-0.5 hover:border-[#d2b477]/65 hover:shadow-[0_10px_28px_rgba(0,0,0,0.35)]"
                   >
-                    <span className="text-3xl">👥</span>
+                    <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#b99a61]/30 bg-[#c6a15b]/[0.07] text-[#d8bc80] transition group-hover:border-[#d8bc80]/60 group-hover:bg-[#c6a15b]/[0.13]"><ContactRound size={30} strokeWidth={1.5} /></span>
                     <p className="mt-3 text-sm font-medium text-bone-100">
                       Contacts
                     </p>
@@ -1240,14 +1250,14 @@ export default function PlayerSpace({ playerId, displayName }: Props) {
                   <button
                     type="button"
                     onClick={() => openMessages()}
-                    className="relative rounded-2xl border border-gold-500/30 bg-ink-950 p-5 transition hover:bg-gold-500/10"
+                    className="group relative flex min-h-[124px] flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl border border-[#8b744b]/35 bg-gradient-to-b from-[#181715] to-[#0b0b0a] p-5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] transition duration-300 hover:-translate-y-0.5 hover:border-[#d2b477]/65 hover:shadow-[0_10px_28px_rgba(0,0,0,0.35)]"
                   >
                     {notificationCounts.messages > 0 && (
                       <span className="absolute right-3 top-3 rounded-full bg-red-600 px-2 py-1 text-xs font-bold text-white">
                         {notificationCounts.messages}
                       </span>
                     )}
-                    <span className="text-3xl">✉️</span>
+                    <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#b99a61]/30 bg-[#c6a15b]/[0.07] text-[#d8bc80] transition group-hover:border-[#d8bc80]/60 group-hover:bg-[#c6a15b]/[0.13]"><Mail size={30} strokeWidth={1.5} /></span>
                     <p className="mt-3 text-sm font-medium text-bone-100">
                       Messages
                     </p>
@@ -1256,14 +1266,14 @@ export default function PlayerSpace({ playerId, displayName }: Props) {
                   <button
                     type="button"
                     onClick={() => void openNotifiedApp('instagram')}
-                    className="relative rounded-2xl border border-gold-500/30 bg-ink-950 p-5 transition hover:bg-gold-500/10"
+                    className="group relative flex min-h-[124px] flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl border border-[#8b744b]/35 bg-gradient-to-b from-[#181715] to-[#0b0b0a] p-5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] transition duration-300 hover:-translate-y-0.5 hover:border-[#d2b477]/65 hover:shadow-[0_10px_28px_rgba(0,0,0,0.35)]"
                   >
                     {notificationCounts.instagram > 0 && (
                       <span className="absolute right-3 top-3 rounded-full bg-red-600 px-2 py-1 text-xs font-bold text-white">
                         {notificationCounts.instagram}
                       </span>
                     )}
-                    <span className="text-3xl">📸</span>
+                    <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#b99a61]/30 bg-[#c6a15b]/[0.07] text-[#d8bc80] transition group-hover:border-[#d8bc80]/60 group-hover:bg-[#c6a15b]/[0.13]"><Camera size={30} strokeWidth={1.5} /></span>
                     <p className="mt-3 text-sm font-medium text-bone-100">
                       Instagram
                     </p>
@@ -1272,14 +1282,14 @@ export default function PlayerSpace({ playerId, displayName }: Props) {
                   <button
                     type="button"
                     onClick={() => void openNotifiedApp('scoop')}
-                    className="relative rounded-2xl border border-gold-500/30 bg-ink-950 p-5 transition hover:bg-gold-500/10"
+                    className="group relative flex min-h-[124px] flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl border border-[#8b744b]/35 bg-gradient-to-b from-[#181715] to-[#0b0b0a] p-5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] transition duration-300 hover:-translate-y-0.5 hover:border-[#d2b477]/65 hover:shadow-[0_10px_28px_rgba(0,0,0,0.35)]"
                   >
                     {notificationCounts.scoop > 0 && (
                       <span className="absolute right-3 top-3 rounded-full bg-red-600 px-2 py-1 text-xs font-bold text-white">
                         {notificationCounts.scoop}
                       </span>
                     )}
-                    <span className="text-3xl">📰</span>
+                    <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#b99a61]/30 bg-[#c6a15b]/[0.07] text-[#d8bc80] transition group-hover:border-[#d8bc80]/60 group-hover:bg-[#c6a15b]/[0.13]"><Newspaper size={30} strokeWidth={1.5} /></span>
                     <p className="mt-3 text-sm font-medium text-bone-100">
                       The Secret Scoop
                     </p>
@@ -1288,14 +1298,14 @@ export default function PlayerSpace({ playerId, displayName }: Props) {
                   <button
                     type="button"
                     onClick={() => void openNotifiedApp('agenda')}
-                    className="relative rounded-2xl border border-gold-500/30 bg-ink-950 p-5 transition hover:bg-gold-500/10"
+                    className="group relative flex min-h-[124px] flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl border border-[#8b744b]/35 bg-gradient-to-b from-[#181715] to-[#0b0b0a] p-5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] transition duration-300 hover:-translate-y-0.5 hover:border-[#d2b477]/65 hover:shadow-[0_10px_28px_rgba(0,0,0,0.35)]"
                   >
                     {notificationCounts.agenda > 0 && (
                       <span className="absolute right-3 top-3 rounded-full bg-red-600 px-2 py-1 text-xs font-bold text-white">
                         {notificationCounts.agenda}
                       </span>
                     )}
-                    <span className="text-3xl">📅</span>
+                    <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#b99a61]/30 bg-[#c6a15b]/[0.07] text-[#d8bc80] transition group-hover:border-[#d8bc80]/60 group-hover:bg-[#c6a15b]/[0.13]"><CalendarDays size={30} strokeWidth={1.5} /></span>
                     <p className="mt-3 text-sm font-medium text-bone-100">
                       Agenda
                     </p>
@@ -1304,23 +1314,23 @@ export default function PlayerSpace({ playerId, displayName }: Props) {
                   <button
                     type="button"
                     onClick={() => setActiveApp('events')}
-                    className="relative rounded-2xl border border-gold-500/30 bg-ink-950 p-5 transition hover:bg-gold-500/10"
+                    className="group relative flex min-h-[124px] flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl border border-[#8b744b]/35 bg-gradient-to-b from-[#181715] to-[#0b0b0a] p-5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] transition duration-300 hover:-translate-y-0.5 hover:border-[#d2b477]/65 hover:shadow-[0_10px_28px_rgba(0,0,0,0.35)]"
                   >
-                    <span className="text-3xl">🎉</span>
+                    <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#b99a61]/30 bg-[#c6a15b]/[0.07] text-[#d8bc80] transition group-hover:border-[#d8bc80]/60 group-hover:bg-[#c6a15b]/[0.13]"><Sparkles size={30} strokeWidth={1.5} /></span>
                     <p className="mt-3 text-sm font-medium text-bone-100">Événements</p>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => void openNotifiedApp('sterling_portal')}
-                    className="relative rounded-2xl border border-gold-500/30 bg-ink-950 p-5 transition hover:bg-gold-500/10"
+                    className="group relative flex min-h-[124px] flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl border border-[#8b744b]/35 bg-gradient-to-b from-[#181715] to-[#0b0b0a] p-5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] transition duration-300 hover:-translate-y-0.5 hover:border-[#d2b477]/65 hover:shadow-[0_10px_28px_rgba(0,0,0,0.35)]"
                   >
                     {notificationCounts.sterling_portal > 0 && (
                       <span className="absolute right-3 top-3 rounded-full bg-red-600 px-2 py-1 text-xs font-bold text-white">
                         {notificationCounts.sterling_portal}
                       </span>
                     )}
-                    <span className="text-3xl">🎓</span>
+                    <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#b99a61]/30 bg-[#c6a15b]/[0.07] text-[#d8bc80] transition group-hover:border-[#d8bc80]/60 group-hover:bg-[#c6a15b]/[0.13]"><GraduationCap size={30} strokeWidth={1.5} /></span>
                     <p className="mt-3 text-sm font-medium text-bone-100">
                       Sterling Portal
                     </p>
@@ -1329,14 +1339,14 @@ export default function PlayerSpace({ playerId, displayName }: Props) {
                   <button
                     type="button"
                     onClick={() => void openNotifiedApp('links')}
-                    className="relative rounded-2xl border border-gold-500/30 bg-ink-950 p-5 transition hover:bg-gold-500/10"
+                    className="group relative flex min-h-[124px] flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl border border-[#8b744b]/35 bg-gradient-to-b from-[#181715] to-[#0b0b0a] p-5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] transition duration-300 hover:-translate-y-0.5 hover:border-[#d2b477]/65 hover:shadow-[0_10px_28px_rgba(0,0,0,0.35)]"
                   >
                     {notificationCounts.links > 0 && (
                       <span className="absolute right-3 top-3 rounded-full bg-red-600 px-2 py-1 text-xs font-bold text-white">
                         {notificationCounts.links}
                       </span>
                     )}
-                    <span className="text-3xl">💛</span>
+                    <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#b99a61]/30 bg-[#c6a15b]/[0.07] text-[#d8bc80] transition group-hover:border-[#d8bc80]/60 group-hover:bg-[#c6a15b]/[0.13]"><Link2 size={30} strokeWidth={1.5} /></span>
                     <p className="mt-3 text-sm font-medium text-bone-100">
                       Liens
                     </p>
