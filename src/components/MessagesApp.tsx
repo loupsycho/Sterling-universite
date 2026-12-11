@@ -9,6 +9,8 @@ type Character = {
   first_name: string | null;
   avatar_url: string | null;
   character_type?: string | null;
+  extracurricular_activities?: string[];
+  sonority?: string | null;
 };
 
 type Message = {
@@ -20,8 +22,8 @@ type Message = {
   read_at: string | null;
 };
 
-type GroupConversation = { id: string; name: string; created_at: string };
-type GroupMessage = { id: string; group_id: string; sender_character_id: string; content: string; created_at: string };
+type GroupConversation = { id: string; name: string; created_at: string; group_type: 'personal' | 'mandatory'; category_key: string | null; image_url: string | null; last_message_at: string | null };
+type GroupMessage = { id: string; group_id: string; sender_character_id: string; content: string; created_at: string; mentioned_character_ids?: string[] };
 
 type Props = {
   characterId: string;
@@ -89,6 +91,10 @@ export default function MessagesApp({
   const [choosingNewGroup, setChoosingNewGroup] = useState(false);
   const [selectedGroupContactIds, setSelectedGroupContactIds] = useState<string[]>([]);
   const [groupName, setGroupName] = useState('');
+  const [groupSubTab, setGroupSubTab] = useState<'personal' | 'mandatory'>('personal');
+  const [privateUnread, setPrivateUnread] = useState<Record<string, number>>({});
+  const [groupUnread, setGroupUnread] = useState<Record<string, number>>({});
+  const [mentionPickerOpen, setMentionPickerOpen] = useState(false);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -111,7 +117,7 @@ export default function MessagesApp({
 
       const { data, error: contactsError } = await supabase
         .from('characters')
-        .select('id, name, first_name, avatar_url, character_type')
+        .select('id, name, first_name, avatar_url, character_type, extracurricular_activities, sonority')
         .neq('id', characterId)
         .order('first_name', { ascending: true });
 
@@ -151,9 +157,11 @@ export default function MessagesApp({
             if (otherId) conversationIds.add(otherId);
           });
 
-          setConversations(
-            loaded.filter((contact) => conversationIds.has(contact.id))
-          );
+          setConversations(loaded.filter((contact) => conversationIds.has(contact.id)));
+          const { data: unreadRows } = await supabase.from('messages').select('sender_character_id').eq('recipient_character_id', characterId).is('read_at', null);
+          const unreadMap: Record<string, number> = {};
+          (unreadRows || []).forEach((row: { sender_character_id: string }) => { unreadMap[row.sender_character_id] = (unreadMap[row.sender_character_id] || 0) + 1; });
+          setPrivateUnread(unreadMap);
         }
 
         if (initialContactId) {
@@ -163,7 +171,7 @@ export default function MessagesApp({
 
         const { data: groupRows, error: groupsError } = await supabase
           .from('group_conversation_members')
-          .select('group_id, group_conversations(id, name, created_at)')
+          .select('group_id, group_conversations(id, name, created_at, group_type, category_key, image_url, last_message_at)')
           .eq('character_id', characterId);
         if (!mounted) return;
         if (groupsError) {
@@ -172,6 +180,17 @@ export default function MessagesApp({
         } else {
           const groups = (groupRows || []).map((row: any) => row.group_conversations).filter((group: any) => group && group.id) as GroupConversation[];
           setGroupConversations(groups);
+          const readResult = await supabase.from('group_conversation_reads').select('group_id,last_read_at').eq('character_id', characterId);
+          const readMap = new Map((readResult.data || []).map((row: any) => [row.group_id, row.last_read_at]));
+          const counts: Record<string, number> = {};
+          await Promise.all(groups.map(async (group) => {
+            let query = supabase.from('group_messages').select('id', { count: 'exact', head: true }).eq('group_id', group.id).neq('sender_character_id', characterId);
+            const lastRead = readMap.get(group.id);
+            if (lastRead) query = query.gt('created_at', String(lastRead));
+            const result = await query;
+            counts[group.id] = result.count || 0;
+          }));
+          setGroupUnread(counts);
         }
       }
 
@@ -208,6 +227,7 @@ export default function MessagesApp({
     }
 
     setMessages((data || []) as Message[]);
+    setPrivateUnread((current) => ({ ...current, [contact.id]: 0 }));
 
     const unreadIds = (data || [])
       .filter(
@@ -242,6 +262,9 @@ export default function MessagesApp({
       return;
     }
     setGroupMessages((data || []) as GroupMessage[]);
+    const readAt = new Date().toISOString();
+    await supabase.from('group_conversation_reads').upsert({ group_id: group.id, character_id: characterId, last_read_at: readAt }, { onConflict: 'group_id,character_id' });
+    setGroupUnread((current) => ({ ...current, [group.id]: 0 }));
   }
 
   async function createGroup() {
@@ -259,6 +282,7 @@ export default function MessagesApp({
       id: groupId,
       name: finalName,
       created_by_character_id: characterId,
+      group_type: 'personal',
     });
     if (createError) {
       console.error(createError);
@@ -289,11 +313,13 @@ export default function MessagesApp({
     if (!selectedGroup || !messageContent.trim() || sending) return;
     setSending(true);
     setError('');
+    const mentionedIds = contacts.filter((contact) => messageContent.includes('@' + ((contact.first_name ? contact.first_name + ' ' : '') + contact.name))).map((contact) => contact.id);
     const { data, error: sendError } = await supabase.from('group_messages').insert({
       group_id: selectedGroup.id,
       sender_character_id: characterId,
       content: messageContent,
-    }).select('id, group_id, sender_character_id, content, created_at').single();
+      mentioned_character_ids: mentionedIds,
+    }).select('id, group_id, sender_character_id, content, created_at, mentioned_character_ids').single();
     if (sendError) {
       console.error(sendError);
       setError("Le message n'a pas pu être envoyé.");
@@ -301,37 +327,7 @@ export default function MessagesApp({
       setGroupMessages((current) => [...current, data as GroupMessage]);
       setContent('');
 
-      // Utilise le système de notifications déjà présent sur l'icône Messages.
-      // Chaque autre membre du groupe reçoit une notification non lue.
-      const { data: members, error: membersError } = await supabase
-        .from('group_conversation_members')
-        .select('character_id')
-        .eq('group_id', selectedGroup.id)
-        .neq('character_id', characterId);
 
-      if (membersError) {
-        console.error(
-          "Impossible de récupérer les membres à notifier :",
-          membersError
-        );
-      } else if (members?.length) {
-        const { error: notificationError } = await supabase
-          .from('notifications')
-          .insert(
-            members.map((member) => ({
-              recipient_character_id: member.character_id,
-              source_app: 'messages',
-              is_read: false,
-            }))
-          );
-
-        if (notificationError) {
-          console.error(
-            "Impossible de créer les notifications du groupe :",
-            notificationError
-          );
-        }
-      }
     }
     setSending(false);
   }
@@ -424,6 +420,18 @@ export default function MessagesApp({
       );
       setSending(false);
     }
+  }
+
+  function insertMention(contact: Character) {
+    const label = (contact.first_name ? contact.first_name + ' ' : '') + contact.name;
+    setContent((current) => current + (current && !current.endsWith(' ') ? ' ' : '') + '@' + label + ' ');
+    setMentionPickerOpen(false);
+  }
+
+  function getGroupImage(group: GroupConversation) {
+    if (group.image_url) return group.image_url;
+    if (group.category_key?.startsWith('activity:')) return '/group-logos/activity.svg';
+    return '/group-logos/group.svg';
   }
 
   function getMessageImage(messageContent: string) {
@@ -538,7 +546,8 @@ export default function MessagesApp({
                   </p>
                 </div>
 
-                <span className="ml-auto text-gold-300">›</span>
+                {(privateUnread[contact.id] || 0) > 0 && <span className="ml-auto flex h-6 min-w-6 items-center justify-center rounded-full bg-red-500 px-2 text-xs font-bold text-white">{privateUnread[contact.id]}</span>}
+                <span className="text-gold-300">›</span>
               </button>
             ))}
 
@@ -702,28 +711,33 @@ export default function MessagesApp({
         <>
           {!selectedGroup ? (
             <div className="p-5">
+              <div className="mb-4 grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => { setGroupSubTab('personal'); setChoosingNewGroup(false); }} className={groupSubTab === 'personal' ? 'rounded-xl bg-gold-500 px-3 py-3 text-sm font-semibold text-ink-950' : 'rounded-xl border border-gold-500/20 px-3 py-3 text-sm text-bone-300'}>Groupes personnels</button>
+                <button type="button" onClick={() => { setGroupSubTab('mandatory'); setChoosingNewGroup(false); }} className={groupSubTab === 'mandatory' ? 'rounded-xl bg-gold-500 px-3 py-3 text-sm font-semibold text-ink-950' : 'rounded-xl border border-gold-500/20 px-3 py-3 text-sm text-bone-300'}>Groupes obligatoires</button>
+              </div>
               {!choosingNewGroup ? (
                 <>
                   <div className="flex flex-col gap-3 sm:flex-row">
                     <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Rechercher un groupe..." className="w-full flex-1 rounded-xl border border-gold-500/20 bg-ink-950 px-4 py-3 text-sm text-bone-100 outline-none placeholder:text-bone-500 focus:border-gold-400" />
-                    <button type="button" onClick={() => { setChoosingNewGroup(true); setSearch(''); setError(''); }} className="shrink-0 rounded-xl bg-gold-500 px-5 py-3 text-sm font-semibold text-ink-950">＋ Créer un groupe</button>
+                    {groupSubTab === 'personal' && <button type="button" onClick={() => { setChoosingNewGroup(true); setSearch(''); setError(''); }} className="shrink-0 rounded-xl bg-gold-500 px-5 py-3 text-sm font-semibold text-ink-950">＋ Créer un groupe</button>}
                   </div>
                   {error && <p className="mt-4 text-sm text-red-300">{error}</p>}
                   <div className="mt-5 space-y-2">
-                    {groupConversations.filter((group) => group.name.toLowerCase().includes(search.toLowerCase())).map((group) => (
-                      <button key={group.id} type="button" onClick={() => loadGroupMessages(group)} className="flex w-full items-center gap-4 rounded-xl border border-white/5 bg-ink-950 p-3 text-left">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gold-500/10 text-xl text-gold-300">♧</div>
-                        <div><p className="font-medium text-bone-100">{group.name}</p><p className="mt-1 text-xs text-bone-400">Conversation de groupe</p></div>
-                        <span className="ml-auto text-gold-300">›</span>
+                    {groupConversations.filter((group) => group.group_type === groupSubTab && group.name.toLowerCase().includes(search.toLowerCase())).map((group) => (
+                      <button key={group.id} type="button" onClick={() => loadGroupMessages(group)} className="flex w-full items-center gap-4 rounded-xl border border-white/5 bg-ink-950 p-3 text-left transition hover:border-gold-500/40">
+                        <img src={getGroupImage(group)} alt="" className="h-14 w-14 rounded-xl border border-gold-500/20 bg-black object-cover" />
+                        <div className="min-w-0 flex-1"><p className="font-medium text-bone-100">{group.name}</p><p className="mt-1 text-xs text-bone-400">{group.group_type === 'mandatory' ? (group.category_key?.startsWith('activity:') ? 'Activité extrascolaire' : group.category_key?.startsWith('sonority:') ? 'Sonorité' : 'Groupe universitaire') : 'Groupe personnel'}</p></div>
+                        {(groupUnread[group.id] || 0) > 0 && <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-red-500 px-2 text-xs font-bold text-white">{groupUnread[group.id]}</span>}
+                        <span className="text-gold-300">›</span>
                       </button>
                     ))}
-                    {groupConversations.length === 0 && <p className="py-8 text-center text-sm text-bone-400">Aucun groupe pour le moment. Crée ton premier groupe !</p>}
+                    {groupConversations.filter((group) => group.group_type === groupSubTab && group.name.toLowerCase().includes(search.toLowerCase())).length === 0 && <p className="py-8 text-center text-sm text-bone-400">{groupSubTab === 'mandatory' ? 'Aucun groupe obligatoire ne correspond à ce personnage.' : 'Aucun groupe personnel pour le moment. Crée ton premier groupe !'}</p>}
                   </div>
                 </>
               ) : (
                 <>
                   <div className="flex items-center justify-between gap-3">
-                    <h3 className="font-semibold text-bone-100">Nouveau groupe</h3>
+                    <h3 className="font-semibold text-bone-100">Nouveau groupe personnel</h3>
                     <button type="button" onClick={() => { setChoosingNewGroup(false); setSelectedGroupContactIds([]); setGroupName(''); setError(''); }} className="text-sm text-gold-300">Annuler</button>
                   </div>
                   <input value={groupName} onChange={(event) => setGroupName(event.target.value)} placeholder="Nom du groupe (facultatif)" className="mt-4 w-full rounded-xl border border-gold-500/20 bg-ink-950 px-4 py-3 text-sm text-bone-100 outline-none placeholder:text-bone-500 focus:border-gold-400" />
@@ -747,9 +761,9 @@ export default function MessagesApp({
           ) : (
             <>
               <div className="flex items-center gap-3 border-b border-gold-500/20 p-4">
-                <button type="button" onClick={() => setSelectedGroup(null)} className="text-xl text-gold-300" aria-label="Retour aux groupes">←</button>
-                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gold-500/10 text-xl text-gold-300">♧</div>
-                <div><p className="font-semibold text-bone-100">{selectedGroup.name}</p><p className="text-xs text-bone-400">Conversation de groupe</p></div>
+                <button type="button" onClick={() => { setSelectedGroup(null); setMentionPickerOpen(false); }} className="text-xl text-gold-300" aria-label="Retour aux groupes">←</button>
+                <img src={getGroupImage(selectedGroup)} alt="" className="h-12 w-12 rounded-xl border border-gold-500/20 bg-black object-cover" />
+                <div><p className="font-semibold text-bone-100">{selectedGroup.name}</p><p className="text-xs text-bone-400">{selectedGroup.group_type === 'mandatory' ? 'Groupe obligatoire' : 'Groupe personnel'}</p></div>
               </div>
               <div className="flex min-h-[350px] max-h-[550px] flex-col gap-3 overflow-y-auto p-4">
                 {groupMessages.length === 0 && <p className="m-auto text-center text-sm text-bone-400">Aucun message. Lance la conversation !</p>}
@@ -761,6 +775,7 @@ export default function MessagesApp({
                     <div className={ownMessage ? 'max-w-[80%] rounded-2xl rounded-br-sm bg-gold-500/20 px-4 py-3 text-bone-100' : 'max-w-[80%] rounded-2xl rounded-bl-sm border border-white/10 bg-ink-950 px-4 py-3 text-bone-100'}>
                       {!ownMessage && <p className="mb-1 text-xs font-semibold text-gold-300">{sender ? (sender.first_name || '') + ' ' + sender.name : 'Participant'}</p>}
                       {image ? <button type="button" onClick={() => setPreviewImage(image)} className="block"><img src={image} alt="Photo envoyée" className="max-h-64 max-w-full rounded-lg object-contain" /></button> : <p className="whitespace-pre-wrap break-words text-sm">{message.content}</p>}
+                      {message.mentioned_character_ids?.includes(characterId) && <p className="mt-2 text-[10px] font-semibold text-gold-300">Vous avez été mentionné(e)</p>}
                       <div className="mt-2 flex items-center justify-end"><span className="text-[10px] text-bone-400">{formatDate(message.created_at)}</span></div>
                     </div>
                   </div>;
@@ -768,9 +783,11 @@ export default function MessagesApp({
                 <div ref={bottomRef} />
               </div>
               {error && <p className="px-4 pb-2 text-sm text-red-300">{error}</p>}
+              {mentionPickerOpen && <div className="max-h-44 overflow-y-auto border-t border-gold-500/20 bg-ink-950 p-2">{contacts.map((contact) => <button key={contact.id} type="button" onClick={() => insertMention(contact)} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-bone-200 hover:bg-gold-500/10">@{contact.first_name} {contact.name}</button>)}</div>}
               <div className="flex items-end gap-2 border-t border-gold-500/20 p-3">
                 <button type="button" onClick={() => fileInputRef.current?.click()} disabled={sending} aria-label="Envoyer une photo" title="Envoyer une photo" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gold-500/30 text-xl text-gold-300 disabled:opacity-40">📷</button>
                 <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) handleGroupPhotoSelection(file); event.target.value = ''; }} />
+                <button type="button" onClick={() => setMentionPickerOpen((open) => !open)} className="flex h-11 w-10 shrink-0 items-center justify-center rounded-xl border border-gold-500/30 font-semibold text-gold-300" aria-label="Mentionner un personnage">@</button>
                 <textarea value={content} onChange={(event) => setContent(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendGroupMessage(content); } }} placeholder="Écrire un message..." rows={1} className="max-h-28 min-h-11 flex-1 resize-y rounded-xl border border-gold-500/20 bg-ink-950 px-4 py-3 text-sm text-bone-100 outline-none placeholder:text-bone-500 focus:border-gold-400" />
                 <button type="button" onClick={() => sendGroupMessage(content)} disabled={sending || !content.trim()} className="h-11 rounded-xl bg-gold-500 px-4 text-sm font-semibold text-ink-950 disabled:opacity-40">{sending ? '...' : 'Envoyer'}</button>
               </div>
