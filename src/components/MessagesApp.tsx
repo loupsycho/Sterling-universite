@@ -362,7 +362,11 @@ export default function MessagesApp({
     const channel = supabase.channel('sterling-message-unread-' + characterId)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: 'recipient_character_id=eq.' + characterId }, (payload) => {
         const senderId = String((payload.new as { sender_character_id?: string }).sender_character_id || '');
-        if (senderId) setPrivateUnread((current) => ({ ...current, [senderId]: (current[senderId] || 0) + 1 }));
+        if (senderId) {
+          setPrivateUnread((current) => ({ ...current, [senderId]: (current[senderId] || 0) + 1 }));
+          const contact = contacts.find((item) => item.id === senderId);
+          if (contact) setConversations((current) => current.some((item) => item.id === senderId) ? current : [contact, ...current]);
+        }
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'group_messages' }, (payload) => {
         const row = payload.new as { group_id?: string; sender_character_id?: string };
@@ -372,7 +376,7 @@ export default function MessagesApp({
       })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
-  }, [characterId, groupConversations, selectedGroup?.id]);
+  }, [characterId, contacts, groupConversations, selectedGroup?.id]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
