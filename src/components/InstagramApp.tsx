@@ -290,7 +290,18 @@ export default function InstagramApp({ characterId }: Props) {
 
   const profilePost = (post: Post) => { setActivePost(post.id); setShowLikes(null); };
   const orderedComments = (postId: string) => comments.filter(c => c.post_id === postId && !c.parent_comment_id);
-  const repliesFor = (id: string) => comments.filter(c => c.parent_comment_id === id);
+  const rootCommentId = (comment: Comment) => {
+    let current = comment;
+    const visited = new Set<string>();
+    while (current.parent_comment_id && !visited.has(current.id)) {
+      visited.add(current.id);
+      const parent = comments.find(c => c.id === current.parent_comment_id);
+      if (!parent) break;
+      current = parent;
+    }
+    return current.id;
+  };
+  const repliesForRoot = (rootId: string) => comments.filter(c => c.id !== rootId && rootCommentId(c) === rootId);
   const renderComment = (comment: Comment) => {
     const owner = characterMap.get(comment.character_id);
     const mine = comment.character_id === characterId;
@@ -302,7 +313,6 @@ export default function InstagramApp({ characterId }: Props) {
         </div>
         <button onClick={() => void toggleCommentLike(comment.id)} className="flex flex-col items-center text-xs text-bone-400"><Heart size={15} fill={(commentLikes[comment.id] || []).includes(characterId) ? '#d9465f' : 'none'} color={(commentLikes[comment.id] || []).includes(characterId) ? '#d9465f' : 'currentColor'} />{(commentLikes[comment.id] || []).length || ''}</button>
       </div>
-      {repliesFor(comment.id).map(reply => <div key={reply.id} className="ml-10 mt-2">{renderComment(reply)}</div>)}
     </div>;
   };
 
@@ -389,7 +399,7 @@ export default function InstagramApp({ characterId }: Props) {
 
     {showNotifications && <div className="fixed inset-0 z-40 flex flex-col bg-ink-900 pt-28"><div className="flex shrink-0 items-center gap-3 border-b p-4"><button onClick={() => setShowNotifications(false)}><ArrowLeft /></button><h2 className="font-semibold">Notifications</h2></div><div className="min-h-0 flex-1 overflow-y-auto">{notifications.length ? notifications.map(n => <div key={n.id} className={`flex items-center gap-3 border-b px-4 py-3 ${n.is_read ? 'bg-ink-900' : 'bg-ink-900'}`}><button onClick={() => n.actor_character_id && goProfile(n.actor_character_id)}><Avatar character={characterMap.get(n.actor_character_id || '')} /></button><button onClick={() => { setShowNotifications(false); if (n.related_id) { const p = posts.find(x => x.id === n.related_id); if (p) setActivePost(p.id); } }} className="min-w-0 flex-1 text-left"><span className="block text-sm font-semibold">{n.title}</span><span className="block text-sm text-bone-300">{n.body}</span><span className="text-xs text-bone-500">{dateLabel(n.created_at)}</span></button></div>) : <p className="p-8 text-center text-sm text-bone-400">Aucune notification.</p>}</div></div>}
 
-    {activePost && <div className="fixed inset-0 z-40 flex flex-col bg-ink-900 pt-28"><div className="flex shrink-0 items-center gap-3 border-b p-4"><button onClick={() => setActivePost(null)}><ArrowLeft /></button><h2 className="font-semibold">Publication</h2></div><div className="min-h-0 flex-1 overflow-y-auto">{posts.filter(p => p.id === activePost).map(p => <div key={p.id}><PostCard post={p} /><div className="px-4 pb-6">{orderedComments(p.id).map(renderComment)}{replyTo && <div className="mb-2 flex items-center justify-between rounded-lg bg-ink-800 px-3 py-2 text-xs">Réponse à {fullName(characterMap.get(replyTo.character_id))}<button onClick={() => setReplyTo(null)}><X size={14} /></button></div>}<form onSubmit={e => { e.preventDefault(); void submitComment(p.id); }} className="sticky bottom-0 flex gap-2 border-t bg-ink-900 py-3"><input value={commentText} onChange={e => setCommentText(e.target.value)} placeholder="Ajouter un commentaire…" className="min-w-0 flex-1 bg-transparent text-sm outline-none" /><button type="submit" disabled={!commentText.trim()} className="font-semibold text-gold-300 disabled:opacity-40">Publier</button></form></div></div>)}</div></div>}
+    {activePost && <div className="fixed inset-0 z-40 flex flex-col bg-ink-900 pt-28"><div className="flex shrink-0 items-center gap-3 border-b p-4"><button onClick={() => setActivePost(null)}><ArrowLeft /></button><h2 className="font-semibold">Publication</h2></div><div className="min-h-0 flex-1 overflow-y-auto">{posts.filter(p => p.id === activePost).map(p => <div key={p.id}><PostCard post={p} /><div className="px-4 pb-6">{orderedComments(p.id).map(root => <div key={root.id}>{renderComment(root)}{repliesForRoot(root.id).map(reply => <div key={reply.id} className="ml-8 mt-2">{renderComment(reply)}</div>)}</div>)}{replyTo && <div className="mb-2 flex items-center justify-between rounded-lg bg-ink-800 px-3 py-2 text-xs">Réponse à {fullName(characterMap.get(replyTo.character_id))}<button onClick={() => setReplyTo(null)}><X size={14} /></button></div>}<form onSubmit={e => { e.preventDefault(); void submitComment(p.id); }} className="sticky bottom-0 flex gap-2 border-t bg-ink-900 py-3"><input value={commentText} onChange={e => setCommentText(e.target.value)} placeholder="Ajouter un commentaire…" className="min-w-0 flex-1 bg-transparent text-sm outline-none" /><button type="submit" disabled={!commentText.trim()} className="font-semibold text-gold-300 disabled:opacity-40">Publier</button></form></div></div>)}</div></div>}
 
     {showLikes && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={() => setShowLikes(null)}><div className="max-h-[70%] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-ink-900 p-4" onClick={e => e.stopPropagation()}><div className="mb-3 flex items-center justify-between"><h3 className="font-semibold">J’aime</h3><button onClick={() => setShowLikes(null)}><X /></button></div>{(likes[showLikes] || []).map(id => <button key={id} onClick={() => { setShowLikes(null); goProfile(id); }} className="flex w-full items-center gap-3 py-2"><Avatar character={characterMap.get(id)} /><span className="font-semibold">{fullName(characterMap.get(id))}</span></button>)}</div></div>}
 
