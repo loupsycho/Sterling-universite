@@ -475,8 +475,27 @@ export default function MessagesApp({
   }
 
   function getGroupImage(group: GroupConversation) {
+    if (group.category_key?.startsWith('activity:')) {
+      const activity = group.category_key.slice('activity:'.length).replace(/^[^\p{L}]+/u, '').trim();
+      const activityImages: Record<string, string> = {
+        Football: '/group-logos/activities/football.svg',
+        Rugby: '/group-logos/activities/rugby.svg',
+        Basketball: '/group-logos/activities/basketball.svg',
+        Volleyball: '/group-logos/activities/volleyball.svg',
+        Tennis: '/group-logos/activities/tennis.svg',
+        Badminton: '/group-logos/activities/badminton.svg',
+        Natation: '/group-logos/activities/natation.svg',
+        Musique: '/group-logos/activities/musique.svg',
+        Gymnastique: '/group-logos/activities/gymnastique.svg',
+        Boxe: '/group-logos/activities/boxe.svg',
+        Athlétisme: '/group-logos/activities/athletisme.svg',
+        Danse: '/group-logos/activities/danse.svg',
+        Patinage: '/group-logos/activities/patinage.svg',
+        'Art plastique & visuel': '/group-logos/activities/art-plastique-visuel.svg',
+      };
+      return activityImages[activity] || '/group-logos/activity.svg';
+    }
     if (group.image_url) return group.image_url;
-    if (group.category_key?.startsWith('activity:')) return '/group-logos/activity.svg';
     return '/group-logos/group.svg';
   }
 
