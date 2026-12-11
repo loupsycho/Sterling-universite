@@ -58,7 +58,7 @@ export default function EventsApp({ characterId, playerId, characterType }: Prop
       supabase.from('university_events').select('id,title,description,banner_url,starts_at,ends_at,location,status').neq('status','cancelled').order('starts_at'),
       supabase.from('characters').select('id,first_name,name,character_type').eq('character_type', characterType || '').order('first_name'),
       supabase.from('event_partner_invitations').select('id,event_id,inviter_character_id,invitee_character_id,status'),
-      supabase.from('event_outfits').select('id,event_id,character_id,image_url,caption,characters(first_name,name)').order('created_at', { ascending: false }),
+      supabase.from('event_outfits').select('id,event_id,character_id,image_url,caption').order('created_at', { ascending: false }),
     ]);
     if (eventError) setError('Impossible de charger les événements.');
     else { setError(''); setEvents((eventData || []) as EventRow[]); }
