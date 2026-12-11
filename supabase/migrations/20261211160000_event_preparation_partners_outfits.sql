@@ -32,19 +32,23 @@ begin
  if v_inviter_type is distinct from v_invitee_type then raise exception 'Un étudiant ne peut inviter qu’un étudiant, et un professionnel uniquement un professionnel.'; end if;
  select starts_at into v_start from public.university_events where id=p_event_id and status in ('scheduled','active');
  if not found or v_start<=now() then raise exception 'La période de choix du partenaire est terminée.'; end if;
- if exists(select 1 from public.event_partner_invitations i where i.event_id=p_event_id and i.status='accepted'
-   and (i.inviter_character_id in (p_inviter_character_id,p_invitee_character_id) or i.invitee_character_id in (p_inviter_character_id,p_invitee_character_id))) then
-   raise exception 'Un des personnages a déjà un partenaire confirmé.';
+ if p_inviter_character_id::text < p_invitee_character_id::text then
+   perform pg_advisory_xact_lock(hashtextextended(p_event_id::text||':'||p_inviter_character_id::text,0));
+   perform pg_advisory_xact_lock(hashtextextended(p_event_id::text||':'||p_invitee_character_id::text,0));
+ else
+   perform pg_advisory_xact_lock(hashtextextended(p_event_id::text||':'||p_invitee_character_id::text,0));
+   perform pg_advisory_xact_lock(hashtextextended(p_event_id::text||':'||p_inviter_character_id::text,0));
  end if;
- if exists(select 1 from public.event_partner_invitations i where i.event_id=p_event_id and i.status='pending'
+ if exists(select 1 from public.event_partner_invitations i where i.event_id=p_event_id and i.status in ('accepted','pending')
    and (i.inviter_character_id in (p_inviter_character_id,p_invitee_character_id) or i.invitee_character_id in (p_inviter_character_id,p_invitee_character_id))) then
-   raise exception 'Une invitation est déjà en attente pour l’un de ces personnages.';
+   raise exception 'Un des personnages a déjà un partenaire confirmé ou une invitation en attente.';
  end if;
  insert into public.event_partner_invitations(event_id,inviter_character_id,invitee_character_id)
  values(p_event_id,p_inviter_character_id,p_invitee_character_id) returning id into v_id;
  return v_id;
 end; $$;
-revoke all on function public.invite_event_partner(uuid,uuid,uuid) from public,anon;\ngrant execute on function public.invite_event_partner(uuid,uuid,uuid) to authenticated;
+revoke all on function public.invite_event_partner(uuid,uuid,uuid) from public,anon;
+grant execute on function public.invite_event_partner(uuid,uuid,uuid) to authenticated;
 
 create or replace function public.respond_event_partner_invitation(p_invitation_id uuid,p_accept boolean)
 returns void language plpgsql security definer set search_path=public as $$
@@ -58,6 +62,13 @@ begin
  end if;
  select starts_at into v_start from public.university_events where id=v_inv.event_id and status in ('scheduled','active');
  if not found or v_start<=now() then raise exception 'La période de choix du partenaire est terminée.'; end if;
+ if v_inv.inviter_character_id::text < v_inv.invitee_character_id::text then
+   perform pg_advisory_xact_lock(hashtextextended(v_inv.event_id::text||':'||v_inv.inviter_character_id::text,0));
+   perform pg_advisory_xact_lock(hashtextextended(v_inv.event_id::text||':'||v_inv.invitee_character_id::text,0));
+ else
+   perform pg_advisory_xact_lock(hashtextextended(v_inv.event_id::text||':'||v_inv.invitee_character_id::text,0));
+   perform pg_advisory_xact_lock(hashtextextended(v_inv.event_id::text||':'||v_inv.inviter_character_id::text,0));
+ end if;
  if p_accept then
    select character_type into v_a from public.characters where id=v_inv.inviter_character_id;
    select character_type into v_b from public.characters where id=v_inv.invitee_character_id;
@@ -67,6 +78,9 @@ begin
      raise exception 'Un des personnages a déjà un partenaire confirmé.';
    end if;
    update public.event_partner_invitations set status='accepted',responded_at=now() where id=p_invitation_id;
+   update public.event_partner_invitations set status='cancelled',responded_at=now()
+    where event_id=v_inv.event_id and id<>p_invitation_id and status='pending'
+    and (inviter_character_id in (v_inv.inviter_character_id,v_inv.invitee_character_id) or invitee_character_id in (v_inv.inviter_character_id,v_inv.invitee_character_id));
  else
    update public.event_partner_invitations set status='declined',responded_at=now() where id=p_invitation_id;
  end if;
