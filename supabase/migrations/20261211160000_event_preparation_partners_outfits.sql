@@ -44,7 +44,7 @@ begin
  values(p_event_id,p_inviter_character_id,p_invitee_character_id) returning id into v_id;
  return v_id;
 end; $$;
-grant execute on function public.invite_event_partner(uuid,uuid,uuid) to authenticated;
+revoke all on function public.invite_event_partner(uuid,uuid,uuid) from public,anon;\ngrant execute on function public.invite_event_partner(uuid,uuid,uuid) to authenticated;
 
 create or replace function public.respond_event_partner_invitation(p_invitation_id uuid,p_accept boolean)
 returns void language plpgsql security definer set search_path=public as $$
@@ -69,7 +69,7 @@ begin
    update public.event_partner_invitations set status='declined',responded_at=now() where id=p_invitation_id;
  end if;
 end; $$;
-grant execute on function public.respond_event_partner_invitation(uuid,boolean) to authenticated;
+revoke all on function public.respond_event_partner_invitation(uuid,boolean) from public,anon;\ngrant execute on function public.respond_event_partner_invitation(uuid,boolean) to authenticated;
 
 create table if not exists public.event_outfits (
  id uuid primary key default gen_random_uuid(),
@@ -103,10 +103,12 @@ grant select,insert,update on public.event_outfits to authenticated;
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values('university-event-outfits','university-event-outfits',true,10485760,array['image/jpeg','image/png','image/webp'])
 on conflict(id) do update set public=true,file_size_limit=10485760,allowed_mime_types=array['image/jpeg','image/png','image/webp'];
+drop policy if exists "Approved members can view event outfit images" on storage.objects;
 create policy "Approved members can view event outfit images" on storage.objects
 for select to authenticated using (bucket_id='university-event-outfits' and (
  exists(select 1 from public.players p where p.id=auth.uid() and p.registration_status='approved') or public.is_admin()
 ));
+drop policy if exists "Characters can upload event outfit images during event" on storage.objects;
 create policy "Characters can upload event outfit images during event" on storage.objects
 for insert to authenticated with check (
  bucket_id='university-event-outfits' and exists(
@@ -115,6 +117,7 @@ for insert to authenticated with check (
    and e.starts_at<=now() and (e.ends_at is null or e.ends_at>=now()) and e.status in ('scheduled','active')
  )
 );
+drop policy if exists "Characters can delete their event outfit images" on storage.objects;
 create policy "Characters can delete their event outfit images" on storage.objects
 for delete to authenticated using (
  bucket_id='university-event-outfits' and exists(
