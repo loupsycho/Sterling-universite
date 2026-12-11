@@ -96,6 +96,8 @@ export default function MessagesApp({
   const [groupUnread, setGroupUnread] = useState<Record<string, number>>({});
   const [mentionPickerOpen, setMentionPickerOpen] = useState(false);
   const [groupMentionContacts, setGroupMentionContacts] = useState<Character[]>([]);
+  const [groupMembers, setGroupMembers] = useState<Character[]>([]);
+  const [showGroupMembers, setShowGroupMembers] = useState(false);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -248,6 +250,7 @@ export default function MessagesApp({
 
   async function loadGroupMessages(group: GroupConversation) {
     setSelectedGroup(group);
+    setShowGroupMembers(false);
     setSelectedContact(null);
     setChoosingNewGroup(false);
     setGroupMessages([]);
@@ -263,9 +266,27 @@ export default function MessagesApp({
       return;
     }
     setGroupMessages((data || []) as GroupMessage[]);
-    const { data: memberRows } = await supabase.from('group_conversation_members').select('character_id').eq('group_id', group.id);
-    const memberIds = new Set((memberRows || []).map((row: { character_id: string }) => row.character_id));
-    setGroupMentionContacts(contacts.filter((contact) => memberIds.has(contact.id)));
+    const { data: memberRows, error: membersError } = await supabase.from('group_conversation_members').select('character_id').eq('group_id', group.id);
+    const memberIds = (memberRows || []).map((row: { character_id: string }) => row.character_id);
+    if (membersError) {
+      console.error(membersError);
+      setGroupMembers([]);
+      setGroupMentionContacts([]);
+    } else if (memberIds.length) {
+      const { data: memberCharacters, error: charactersError } = await supabase.from('characters').select('id, name, first_name, avatar_url, character_type, extracurricular_activities, sonority').in('id', memberIds).order('first_name', { ascending: true });
+      if (charactersError) {
+        console.error(charactersError);
+        setGroupMembers([]);
+        setGroupMentionContacts(contacts.filter((contact) => memberIds.includes(contact.id)));
+      } else {
+        const loadedMembers = (memberCharacters || []) as Character[];
+        setGroupMembers(loadedMembers);
+        setGroupMentionContacts(loadedMembers.filter((member) => member.id !== characterId));
+      }
+    } else {
+      setGroupMembers([]);
+      setGroupMentionContacts([]);
+    }
     const readAt = new Date().toISOString();
     await supabase.from('group_conversation_reads').upsert({ group_id: group.id, character_id: characterId, last_read_at: readAt }, { onConflict: 'group_id,character_id' });
     await supabase.from('notifications').update({ is_read: true, read_at: readAt }).eq('recipient_character_id', characterId).eq('source_app', 'messages').eq('related_id', group.id).eq('is_read', false);
@@ -786,9 +807,10 @@ export default function MessagesApp({
           ) : (
             <>
               <div className="flex items-center gap-3 border-b border-gold-500/20 p-4">
-                <button type="button" onClick={() => { setSelectedGroup(null); setMentionPickerOpen(false); }} className="text-xl text-gold-300" aria-label="Retour aux groupes">←</button>
+                <button type="button" onClick={() => { setSelectedGroup(null); setMentionPickerOpen(false); setShowGroupMembers(false); }} className="text-xl text-gold-300" aria-label="Retour aux groupes">←</button>
                 <img src={getGroupImage(selectedGroup)} alt="" className="h-12 w-12 rounded-xl border border-gold-500/20 bg-black object-cover" />
-                <div><p className="font-semibold text-bone-100">{selectedGroup.name}</p><p className="text-xs text-bone-400">{selectedGroup.group_type === 'mandatory' ? 'Groupe obligatoire' : 'Groupe personnel'}</p></div>
+                <div className="min-w-0 flex-1"><p className="font-semibold text-bone-100">{selectedGroup.name}</p><p className="text-xs text-bone-400">{selectedGroup.group_type === 'mandatory' ? 'Groupe obligatoire' : 'Groupe personnel'}</p></div>
+                <button type="button" onClick={() => setShowGroupMembers(true)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gold-500/30 bg-black/20 text-xl text-gold-300 transition hover:bg-gold-500/10" aria-label="Voir les membres du groupe" title="Membres du groupe">👥</button>
               </div>
               <div className="flex min-h-[350px] max-h-[550px] flex-col gap-3 overflow-y-auto p-4">
                 {groupMessages.length === 0 && <p className="m-auto text-center text-sm text-bone-400">Aucun message. Lance la conversation !</p>}
@@ -821,6 +843,25 @@ export default function MessagesApp({
         </>
       )}
 
+      {showGroupMembers && selectedGroup && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-4" onClick={() => setShowGroupMembers(false)}>
+          <section role="dialog" aria-modal="true" aria-label={'Membres de ' + selectedGroup.name} className="flex max-h-[80vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-gold-500/30 bg-ink-900 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-gold-500/20 p-4">
+              <div><h3 className="font-semibold text-bone-100">Membres du groupe</h3><p className="mt-1 text-xs text-bone-400">{selectedGroup.name} · {groupMembers.length} membre{groupMembers.length > 1 ? 's' : ''}</p></div>
+              <button type="button" onClick={() => setShowGroupMembers(false)} className="flex h-9 w-9 items-center justify-center rounded-full border border-gold-500/30 text-2xl leading-none text-gold-300" aria-label="Fermer la liste des membres">×</button>
+            </div>
+            <div className="min-h-0 overflow-y-auto p-3">
+              {groupMembers.length === 0 ? <p className="py-8 text-center text-sm text-bone-400">Impossible de charger la liste des membres.</p> : groupMembers.map((member) => (
+                <div key={member.id} className="flex items-center gap-3 rounded-xl px-2 py-3">
+                  {member.avatar_url ? <img src={getDiscordCompatibleImageUrl(member.avatar_url)} alt="" className="h-11 w-11 rounded-full border border-gold-500/20 object-cover" /> : <div className="flex h-11 w-11 items-center justify-center rounded-full border border-gold-500/20 bg-black text-lg text-gold-300">♙</div>}
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-bone-100">{[member.first_name, member.name].filter(Boolean).join(' ')}</span>
+                  {member.id === characterId && <span className="text-xs text-gold-300">Vous</span>}
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
       {previewImage && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
