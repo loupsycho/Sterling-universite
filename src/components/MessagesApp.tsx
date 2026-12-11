@@ -304,7 +304,7 @@ export default function MessagesApp({
       setSending(false);
       return;
     }
-    const newGroup: GroupConversation = { id: groupId, name: finalName, created_at: new Date().toISOString() };
+    const newGroup: GroupConversation = { id: groupId, name: finalName, created_at: new Date().toISOString(), group_type: 'personal', category_key: null, image_url: null, last_message_at: null };
     setGroupConversations((current) => [newGroup, ...current]);
     setSelectedGroupContactIds([]);
     setGroupName('');
