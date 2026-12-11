@@ -1393,7 +1393,7 @@ export default function PlayerSpace({ playerId, displayName }: Props) {
           />
         )}
 
-        {activeApp === 'events' && <EventsApp key={selectedCharacter.id} playerId={playerId} />}
+        {activeApp === 'events' && <EventsApp key={selectedCharacter.id} />}
 
         {activeApp === 'links' && (
           <LinksApp
