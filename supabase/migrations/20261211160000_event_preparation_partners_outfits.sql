@@ -48,7 +48,7 @@ revoke all on function public.invite_event_partner(uuid,uuid,uuid) from public,a
 
 create or replace function public.respond_event_partner_invitation(p_invitation_id uuid,p_accept boolean)
 returns void language plpgsql security definer set search_path=public as $$
-declare v_inv public.event_partner_invitations%rowtype; v_a text; v_b text;
+declare v_inv public.event_partner_invitations%rowtype; v_a text; v_b text; v_start timestamptz;
 begin
  if auth.uid() is null then raise exception 'Connexion requise.'; end if;
  select * into v_inv from public.event_partner_invitations where id=p_invitation_id for update;
@@ -56,6 +56,8 @@ begin
  if not exists(select 1 from public.characters c where c.id=v_inv.invitee_character_id and c.player_id=auth.uid()) then
    raise exception 'Seul le personnage invité peut répondre.';
  end if;
+ select starts_at into v_start from public.university_events where id=v_inv.event_id and status in ('scheduled','active');
+ if not found or v_start<=now() then raise exception 'La période de choix du partenaire est terminée.'; end if;
  if p_accept then
    select character_type into v_a from public.characters where id=v_inv.inviter_character_id;
    select character_type into v_b from public.characters where id=v_inv.invitee_character_id;
@@ -69,7 +71,8 @@ begin
    update public.event_partner_invitations set status='declined',responded_at=now() where id=p_invitation_id;
  end if;
 end; $$;
-revoke all on function public.respond_event_partner_invitation(uuid,boolean) from public,anon;\ngrant execute on function public.respond_event_partner_invitation(uuid,boolean) to authenticated;
+revoke all on function public.respond_event_partner_invitation(uuid,boolean) from public,anon;
+grant execute on function public.respond_event_partner_invitation(uuid,boolean) to authenticated;
 
 create table if not exists public.event_outfits (
  id uuid primary key default gen_random_uuid(),
