@@ -1015,7 +1015,7 @@ export default function App() {
             </button>
 
             <button
-              onClick={() => setAdminEventsOpen(true)
+              onClick={() => setAdminEventsOpen(true)}
               className="mt-3 w-full rounded-xl border border-gold-500/40 bg-ink-900/70 px-5 py-4 text-left text-sm font-semibold text-gold-300 transition hover:border-gold-400 hover:bg-ink-800"
             >
               <span className="flex items-center justify-between gap-3"><span>🎉 Événements</span></span>
