@@ -282,6 +282,15 @@ export default function SecretScoop({ characterId, adminOnly = false }: SecretSc
     });
   }, [messages]);
 
+  // Les pièces jointes des propositions sont privées : générer automatiquement
+  // une URL signée pour que l'équipe administrative puisse les consulter.
+  useEffect(() => {
+    if (!isAdmin) return;
+    submissions.forEach((submission) => {
+      if (submission.image_url) loadPrivateImage(submission.image_url);
+    });
+  }, [submissions, isAdmin]);
+
   const sendPost = async (event: FormEvent) => {
     event.preventDefault();
     if (!postContent.trim()) return;
