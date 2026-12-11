@@ -34,3 +34,8 @@ end; $$;
 create trigger sync_university_event_to_agenda_trigger after insert or update of title, description, starts_at, ends_at, location, status or delete on public.university_events for each row execute function public.sync_university_event_to_agenda();
 create or replace function public.touch_university_event_updated_at() returns trigger language plpgsql set search_path = public as $$ begin new.updated_at=now(); return new; end; $$;
 create trigger touch_university_event_updated_at_trigger before update on public.university_events for each row execute function public.touch_university_event_updated_at();
+alter table public.agenda_events
+  drop constraint if exists agenda_events_event_type_check;
+alter table public.agenda_events
+  add constraint agenda_events_event_type_check
+  check (event_type = any (array['house'::text,'activity'::text,'course'::text,'university'::text]));
