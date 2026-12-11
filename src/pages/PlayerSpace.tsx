@@ -10,6 +10,7 @@ import AgendaApp from '@/components/AgendaApp';
 import LinksApp from '@/components/LinksApp';
 import SterlingPortal from '@/components/SterlingPortal';
 import AdventCalendar from '@/components/AdventCalendar';
+import EventsApp from '@/components/EventsApp';
 
 type Character = {
   id: string;
@@ -36,7 +37,8 @@ type PhoneApp =
   | 'scoop'
   | 'agenda'
   | 'links'
-  | 'portal';
+  | 'portal'
+  | 'events';
 
 type NotificationApp =
   | 'messages'
@@ -93,7 +95,8 @@ function getSavedSession(playerId: string): SavedSession {
         parsed.activeApp === 'scoop' ||
         parsed.activeApp === 'agenda' ||
         parsed.activeApp === 'links' ||
-        parsed.activeApp === 'portal'
+        parsed.activeApp === 'portal' ||
+        parsed.activeApp === 'events'
           ? parsed.activeApp
           : 'home',
       messageContactId: parsed.messageContactId || null,
@@ -1300,6 +1303,15 @@ export default function PlayerSpace({ playerId, displayName }: Props) {
 
                   <button
                     type="button"
+                    onClick={() => setActiveApp('events')}
+                    className="relative rounded-2xl border border-gold-500/30 bg-ink-950 p-5 transition hover:bg-gold-500/10"
+                  >
+                    <span className="text-3xl">🎉</span>
+                    <p className="mt-3 text-sm font-medium text-bone-100">Événements</p>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => void openNotifiedApp('sterling_portal')}
                     className="relative rounded-2xl border border-gold-500/30 bg-ink-950 p-5 transition hover:bg-gold-500/10"
                   >
@@ -1370,6 +1382,8 @@ export default function PlayerSpace({ playerId, displayName }: Props) {
             characterId={selectedCharacter.id}
           />
         )}
+
+        {activeApp === 'events' && <EventsApp key={selectedCharacter.id} playerId={playerId} />}
 
         {activeApp === 'links' && (
           <LinksApp
