@@ -18,12 +18,12 @@ type AgendaEvent = {
   id: string;
   title: string;
   description: string | null;
-  event_type: 'house' | 'activity' | 'course';
+  event_type: 'house' | 'activity' | 'course' | 'university';
   scope_name: string;
   starts_at: string;
   ends_at: string | null;
   location: string | null;
-  created_by_character_id: string;
+  created_by_character_id: string | null;
 };
 
 type Proposal = {
