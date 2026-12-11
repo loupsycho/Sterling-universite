@@ -9,6 +9,7 @@ import {
   Mail,
   Newspaper,
   Sparkles,
+  ClipboardList,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { getDiscordCompatibleImageUrl } from '@/lib/imageUrls';
@@ -21,6 +22,7 @@ import LinksApp from '@/components/LinksApp';
 import SterlingPortal from '@/components/SterlingPortal';
 import AdventCalendar from '@/components/AdventCalendar';
 import EventsApp from '@/components/EventsApp';
+import ListingRP from '@/components/ListingRP';
 
 type Character = {
   id: string;
@@ -48,7 +50,8 @@ type PhoneApp =
   | 'agenda'
   | 'links'
   | 'portal'
-  | 'events';
+  | 'events'
+  | 'listing';
 
 type NotificationApp =
   | 'messages'
@@ -106,7 +109,8 @@ function getSavedSession(playerId: string): SavedSession {
         parsed.activeApp === 'agenda' ||
         parsed.activeApp === 'links' ||
         parsed.activeApp === 'portal' ||
-        parsed.activeApp === 'events'
+        parsed.activeApp === 'events' ||
+        parsed.activeApp === 'listing'
           ? parsed.activeApp
           : 'home',
       messageContactId: parsed.messageContactId || null,
@@ -1311,9 +1315,11 @@ export default function PlayerSpace({ playerId, displayName }: Props) {
                     </p>
                   </button>
 
+                  <button type="button" onClick={() => setActiveApp('listing')} className="group relative flex min-h-[124px] flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl border border-[#8b744b]/35 bg-gradient-to-b from-[#181715] to-[#0b0b0a] p-5 text-center transition hover:border-[#d2b477]/65"><span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#b99a61]/30 bg-[#c6a15b]/[0.07] text-[#d8bc80]"><ClipboardList size={30} strokeWidth={1.5}/></span><p className="mt-3 text-sm font-medium text-bone-100">Listing RP</p></button>
+
                   <button
                     type="button"
-                    onClick={() => setActiveApp('events')}
+                    onClick={() => setActiveApp('events')
                     className="group relative flex min-h-[124px] flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl border border-[#8b744b]/35 bg-gradient-to-b from-[#181715] to-[#0b0b0a] p-5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.035)] transition duration-300 hover:-translate-y-0.5 hover:border-[#d2b477]/65 hover:shadow-[0_10px_28px_rgba(0,0,0,0.35)]"
                   >
                     <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#b99a61]/30 bg-[#c6a15b]/[0.07] text-[#d8bc80] transition group-hover:border-[#d8bc80]/60 group-hover:bg-[#c6a15b]/[0.13]"><Sparkles size={30} strokeWidth={1.5} /></span>
@@ -1394,6 +1400,7 @@ export default function PlayerSpace({ playerId, displayName }: Props) {
         )}
 
         {activeApp === 'events' && <EventsApp key={selectedCharacter.id} />}
+        {activeApp === 'listing' && <ListingRP key={selectedCharacter.id} characterId={selectedCharacter.id} />}
 
         {activeApp === 'links' && (
           <LinksApp

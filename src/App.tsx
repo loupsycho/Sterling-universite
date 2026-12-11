@@ -10,6 +10,7 @@ import SecretScoop from '@/components/SecretScoop';
 import SterlingPortalAdmin from '@/components/SterlingPortalAdmin';
 import UniversityEventsAdmin from '@/components/UniversityEventsAdmin';
 import GroupsAdmin from '@/components/GroupsAdmin';
+import ListingRPAdmin from '@/components/ListingRPAdmin';
 import { supabase } from '@/lib/supabase';
 
 type AppMode = 'choice' | 'admin' | 'player';
@@ -207,6 +208,7 @@ export default function App() {
   const [adminPortalOpen, setAdminPortalOpen] = useState(false);
   const [adminEventsOpen, setAdminEventsOpen] = useState(false);
   const [adminGroupsOpen, setAdminGroupsOpen] = useState(false);
+  const [adminListingOpen, setAdminListingOpen] = useState(false);
   const [newYearMessage, setNewYearMessage] = useState(false);
   const newYearCheckedUserRef = useRef<string | null>(null);
   const [scoopNotificationCount, setScoopNotificationCount] = useState(0);
@@ -929,6 +931,8 @@ export default function App() {
             Se déconnecter
           </button>
         </section>
+      ) : mode === 'admin' && isAdmin && adminListingOpen ? (
+        <section className="flex flex-1 flex-col px-6 py-10"><div className="mx-auto w-full max-w-5xl"><button onClick={() => setAdminListingOpen(false)} className="mb-6 rounded-xl border border-gold-500/30 px-6 py-3 text-sm text-gold-300">← Retour à l'administration</button><ListingRPAdmin /></div></section>
       ) : mode === 'admin' && isAdmin && adminPortalOpen ? (
         <section className="flex flex-1 flex-col px-6 py-10">
           <div className="mx-auto w-full max-w-5xl">
@@ -1021,6 +1025,8 @@ export default function App() {
               <span className="flex items-center justify-between gap-3"><span>🎉 Événements</span></span>
               <span className="mt-1 block text-xs font-normal text-bone-400">Créer, programmer et gérer les événements de Sterling University.</span>
             </button>
+
+            <button onClick={() => setAdminListingOpen(true)} className="mt-3 w-full rounded-xl border border-gold-500/40 bg-ink-900/70 px-5 py-4 text-left text-sm font-semibold text-gold-300 transition hover:border-gold-400 hover:bg-ink-800"><span className="flex items-center justify-between gap-3"><span>📋 Listing RP</span></span><span className="mt-1 block text-xs font-normal text-bone-400">Consulter les RP en cours et les archives, classés par pseudo Discord.</span></button>
 
             <button
               onClick={() => setAdminPortalOpen(true)}

@@ -1,0 +1,122 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Archive, Check, Clock3, MapPin, Plus, Users, X } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import { getDiscordCompatibleImageUrl } from '@/lib/imageUrls';
+
+type Person = { id: string; character_id: string | null; character_name: string; first_name: string | null; player_id: string | null; discord_username: string | null; joined_at: string; left_at: string | null };
+type CharacterOption = { id: string; name: string; first_name: string | null; avatar_url: string | null; discord_username: string | null };
+type EventRow = { id: string; action: 'begin' | 'change' | 'finish'; actor_character_name: string; actor_first_name: string | null; details: Record<string, unknown>; created_at: string };
+type RpSession = { id: string; status: 'active' | 'finished'; location: string; created_at: string; updated_at: string; finished_at: string | null; participants: Person[]; events: EventRow[] };
+type ListingData = { available_characters: CharacterOption[]; sessions: RpSession[] };
+const personName = (p: {first_name:string|null;character_name?:string;name?:string}) => [p.first_name,p.character_name||p.name].filter(Boolean).join(' ');
+const dateLabel = (v:string) => new Date(v).toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'});
+const people = (v:unknown) => Array.isArray(v) ? v as Array<{first_name?:string|null;character_name?:string|null}> : [];
+const peopleLabel = (v:unknown) => people(v).map(p=>[p.first_name,p.character_name].filter(Boolean).join(' ')).join(', ') || '—';
+
+export default function ListingRP({characterId}:{characterId:string}) {
+  const [data,setData] = useState<ListingData>({available_characters:[],sessions:[]});
+  const [loading,setLoading] = useState(true);
+  const [saving,setSaving] = useState(false);
+  const [error,setError] = useState('');
+  const [notice,setNotice] = useState('');
+  const [tab,setTab] = useState<'active'|'archives'>('active');
+  const [selected,setSelected] = useState<string[]>([]);
+  const [location,setLocation] = useState('');
+  const [changing,setChanging] = useState(false);
+  const [changeLocation,setChangeLocation] = useState('');
+  const [added,setAdded] = useState<string[]>([]);
+  const [removed,setRemoved] = useState<string[]>([]);
+
+  const load = useCallback(async () => {
+    const {data:result,error:loadError} = await supabase.rpc('get_character_rp_listing',{p_character_id:characterId});
+    if(loadError){console.error(loadError);setError('Impossible de charger ton Listing RP.');}
+    else{setData((result||{available_characters:[],sessions:[]}) as ListingData);setError('');}
+    setLoading(false);
+  },[characterId]);
+
+  useEffect(()=>{
+    setLoading(true);void load();
+    const focus=()=>{void load();};window.addEventListener('focus',focus);
+    const timer=window.setInterval(()=>{void load();},20000);
+    return()=>{window.removeEventListener('focus',focus);window.clearInterval(timer);};
+  },[load]);
+
+  const active = useMemo(()=>data.sessions.find(s=>s.status==='active'&&s.participants.some(p=>p.character_id===characterId&&!p.left_at))||null,[data.sessions,characterId]);
+  const archives = useMemo(()=>data.sessions.filter(s=>s.status==='finished'||!s.participants.some(p=>p.character_id===characterId&&!p.left_at)),[data.sessions,characterId]);
+  const activeIds = useMemo(()=>new Set(active?.participants.filter(p=>!p.left_at).map(p=>p.character_id).filter(Boolean) as string[]||[]),[active]);
+  const toggle=(id:string,values:string[],setter:(v:string[])=>void)=>setter(values.includes(id)?values.filter(v=>v!==id):[...values,id]);
+
+  async function start(){
+    if(!selected.length||!location.trim())return;
+    setSaving(true);setError('');setNotice('');
+    const {error:e}=await supabase.rpc('start_rp',{p_character_id:characterId,p_participant_character_ids:selected,p_location:location.trim()});
+    if(e)setError(e.message);else{setSelected([]);setLocation('');setNotice('RP enregistré et synchronisé avec tous les participants.');await load();}
+    setSaving(false);
+  }
+  function openChange(){if(!active)return;setChangeLocation(active.location);setAdded([]);setRemoved([]);setChanging(true);setError('');}
+  async function saveChange(){
+    if(!active||!changeLocation.trim())return;
+    if(!added.length&&!removed.length&&changeLocation.trim()===active.location){setError('Effectue au moins une modification.');return;}
+    setSaving(true);setError('');setNotice('');
+    const {error:e}=await supabase.rpc('change_rp',{p_session_id:active.id,p_character_id:characterId,p_added_character_ids:added,p_removed_character_ids:removed,p_location:changeLocation.trim()});
+    if(e)setError(e.message);else{setChanging(false);setNotice('Changement enregistré pour tous les participants.');await load();}
+    setSaving(false);
+  }
+  async function finish(){
+    if(!active||saving)return;
+    if(!window.confirm('Terminer définitivement ce RP ? Il sera archivé pour tous et ne pourra plus être modifié ni rouvert.'))return;
+    setSaving(true);setError('');setNotice('');
+    const {error:e}=await supabase.rpc('finish_rp',{p_session_id:active.id,p_character_id:characterId});
+    if(e)setError(e.message);else{setChanging(false);setTab('archives');setNotice('RP terminé et archivé.');await load();}
+    setSaving(false);
+  }
+
+  function history(session:RpSession){
+    const changes=session.events.filter(e=>e.action==='change');
+    return <div className="mt-4 space-y-3 border-t border-white/10 pt-4">
+      <h4 className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-300">Historique du RP</h4>
+      {session.events.map(event=>{
+        const d=event.details||{};const actor=[event.actor_first_name,event.actor_character_name].filter(Boolean).join(' ');
+        const number=changes.findIndex(e=>e.id===event.id)+1;
+        return <div key={event.id} className="rounded-xl border border-white/10 bg-ink-950/70 p-3">
+          <div className="flex flex-wrap justify-between gap-2"><p className="text-sm font-semibold text-bone-100">{event.action==='begin'?'Début du RP':event.action==='finish'?'Fin du RP':`Changement ${number}`}</p><span className="text-[11px] text-bone-500">{dateLabel(event.created_at)}</span></div>
+          <p className="mt-1 text-xs text-bone-400">Par {actor||'Personnage'}</p>
+          {event.action==='begin'&&<p className="mt-2 text-sm text-bone-300">Lieu : {String(d.location||session.location)}</p>}
+          {event.action==='change'&&<div className="mt-2 space-y-1 text-sm text-bone-300">{people(d.added).length>0&&<p><span className="text-emerald-300">Nouveau(x) personnage(s) :</span> {peopleLabel(d.added)}</p>}{people(d.removed).length>0&&<p><span className="text-amber-200">Personnage(s) parti(s) :</span> {peopleLabel(d.removed)}</p>}<p><span className="text-gold-200">Nouveau lieu :</span> {String(d.location||session.location)}</p></div>}
+          {event.action==='finish'&&<p className="mt-2 text-sm text-bone-300">RP terminé · {String(d.location||session.location)}</p>}
+        </div>;
+      })}
+    </div>;
+  }
+
+  if(loading)return <div className="flex min-h-48 items-center justify-center text-sm text-gold-300">Chargement du Listing RP…</div>;
+  return <section className="space-y-6">
+    <header><p className="text-xs uppercase tracking-[0.3em] text-gold-300">Sterling University</p><h1 className="mt-2 text-3xl font-semibold text-bone-100">Listing RP</h1><p className="mt-2 text-sm text-bone-400">Déclare tes scènes, conserve leur historique et retrouve tes RP terminés.</p></header>
+    {error&&<p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{error}</p>}
+    {notice&&<p className="rounded-xl border border-gold-500/25 bg-gold-500/10 p-3 text-sm text-gold-200">{notice}</p>}
+    <div className="grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-ink-950 p-1">
+      <button onClick={()=>setTab('active')} className={`rounded-lg px-3 py-2.5 text-sm ${tab==='active'?'bg-gold-500 text-ink-950':'text-bone-300'}`}>RP en cours</button>
+      <button onClick={()=>setTab('archives')} className={`rounded-lg px-3 py-2.5 text-sm ${tab==='archives'?'bg-gold-500 text-ink-950':'text-bone-300'}`}>Archives ({archives.length})</button>
+    </div>
+
+    {tab==='active'&&(active?<article className="rounded-2xl border border-emerald-500/25 bg-ink-900/70 p-4 sm:p-5">
+      <div className="flex flex-wrap justify-between gap-3"><div><span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] text-emerald-200"><Clock3 size={13}/> En cours</span><h2 className="mt-3 text-xl font-semibold text-bone-100">RP en cours</h2></div><span className="text-xs text-bone-500">Début : {dateLabel(active.created_at)}</span></div>
+      <div className="mt-4 space-y-3 text-sm"><p className="flex gap-2 text-bone-200"><Users size={17} className="shrink-0 text-gold-300"/><span><b className="text-gold-200">Avec :</b> {active.participants.filter(p=>!p.left_at&&p.character_id!==characterId).map(personName).join(', ')||'Aucun autre personnage'}</span></p><p className="flex gap-2 text-bone-200"><MapPin size={17} className="shrink-0 text-gold-300"/><span><b className="text-gold-200">Lieu :</b> {active.location}</span></p></div>
+      {!changing?<div className="mt-5 flex flex-wrap gap-2"><button onClick={openChange} disabled={saving} className="rounded-xl border border-gold-500/40 px-4 py-2.5 text-sm font-semibold text-gold-200">Changement</button><button onClick={()=>void finish()} disabled={saving} className="rounded-xl border border-red-500/40 px-4 py-2.5 text-sm font-semibold text-red-200">Fin du RP</button></div>:<div className="mt-5 space-y-4 rounded-xl border border-gold-500/25 bg-ink-950 p-4">
+        <h3 className="font-semibold text-gold-200">Enregistrer un changement</h3>
+        <label className="block text-sm text-bone-300">Nouveau lieu<input value={changeLocation} onChange={e=>setChangeLocation(e.target.value)} maxLength={160} className="mt-2 w-full rounded-lg border border-white/10 bg-ink-900 px-3 py-3 text-sm text-bone-100"/></label>
+        <div><p className="text-sm font-medium text-bone-200">Ajouter des personnages</p><div className="mt-2 grid gap-2 sm:grid-cols-2">{data.available_characters.filter(p=>!activeIds.has(p.id)).map(p=><label key={p.id} className="flex cursor-pointer items-center gap-3 rounded-lg border border-white/10 bg-ink-900 p-3 text-sm text-bone-200"><input type="checkbox" checked={added.includes(p.id)} onChange={()=>toggle(p.id,added,setAdded)} className="accent-yellow-500"/>{p.avatar_url?<img src={getDiscordCompatibleImageUrl(p.avatar_url)} alt="" className="h-9 w-9 rounded-full object-cover"/>:<span className="flex h-9 w-9 items-center justify-center rounded-full bg-gold-500/10">♙</span>}<span className="min-w-0"><span className="block">{[p.first_name,p.name].filter(Boolean).join(' ')}</span><span className="block truncate text-[11px] text-bone-500">{p.discord_username||'Joueur'}</span></span></label>)}</div></div>
+        <div><p className="text-sm font-medium text-bone-200">Retirer un personnage</p><div className="mt-2 grid gap-2 sm:grid-cols-2">{active.participants.filter(p=>!p.left_at&&p.character_id!==characterId).map(p=><label key={p.id} className="flex cursor-pointer items-center gap-3 rounded-lg border border-white/10 bg-ink-900 p-3 text-sm text-bone-200"><input type="checkbox" checked={removed.includes(p.character_id||'')} onChange={()=>p.character_id&&toggle(p.character_id,removed,setRemoved)} className="accent-yellow-500"/><span>{personName(p)}</span></label>)}</div></div>
+        <div className="flex flex-wrap gap-2"><button onClick={()=>void saveChange()} disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-gold-500 px-4 py-2.5 text-sm font-semibold text-ink-950"><Check size={16}/>{saving?'Enregistrement…':'Enregistrer le changement'}</button><button onClick={()=>setChanging(false)} disabled={saving} className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-2.5 text-sm text-bone-300"><X size={16}/>Annuler</button></div>
+      </div>}
+      {history(active)}
+    </article>:<article className="rounded-2xl border border-gold-500/25 bg-ink-900/70 p-4 sm:p-5">
+      <div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl border border-gold-500/25 bg-gold-500/10 text-gold-200"><Plus/></span><div><h2 className="font-semibold text-bone-100">Commencer un RP</h2><p className="text-xs text-bone-400">Ton personnage actuel sera ajouté automatiquement.</p></div></div>
+      <div className="mt-5 space-y-4"><div><p className="text-sm font-medium text-bone-200">Avec qui ? <span className="font-normal text-bone-500">(plusieurs choix possibles)</span></p><div className="mt-2 grid gap-2 sm:grid-cols-2">{data.available_characters.map(p=><label key={p.id} className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-ink-950 p-3 text-sm text-bone-200"><input type="checkbox" checked={selected.includes(p.id)} onChange={()=>toggle(p.id,selected,setSelected)} className="accent-yellow-500"/>{p.avatar_url?<img src={getDiscordCompatibleImageUrl(p.avatar_url)} alt="" className="h-10 w-10 rounded-full object-cover"/>:<span className="flex h-10 w-10 items-center justify-center rounded-full bg-gold-500/10">♙</span>}<span className="min-w-0"><span className="block font-medium">{[p.first_name,p.name].filter(Boolean).join(' ')}</span><span className="block truncate text-[11px] text-bone-500">{p.discord_username||'Joueur'}</span></span></label>)}</div>{!data.available_characters.length&&<p className="text-xs text-bone-500">Aucun autre personnage disponible.</p>}</div>
+      <label className="block text-sm text-bone-300">Lieu<input value={location} onChange={e=>setLocation(e.target.value)} maxLength={160} placeholder="Ex. Couloir de l’université" className="mt-2 w-full rounded-lg border border-white/10 bg-ink-950 px-3 py-3 text-sm text-bone-100"/></label>
+      <button onClick={()=>void start()} disabled={saving||!selected.length||!location.trim()} className="w-full rounded-xl bg-gold-500 px-5 py-3 text-sm font-semibold text-ink-950 disabled:opacity-40">{saving?'Enregistrement…':'Début du RP'}</button></div>
+    </article>)}
+
+    {tab==='archives'&&<div className="space-y-4">{!archives.length?<div className="rounded-2xl border border-white/10 bg-ink-900/60 p-6 text-center"><Archive className="mx-auto h-8 w-8 text-gold-300/70"/><h2 className="mt-3 font-semibold text-bone-100">Aucune archive</h2><p className="mt-1 text-sm text-bone-400">Tes RP terminés apparaîtront ici.</p></div>:archives.map(s=>{const own=s.participants.filter(p=>p.character_id===characterId).sort((a,b)=>b.joined_at.localeCompare(a.joined_at))[0];return <article key={s.id} className="rounded-2xl border border-white/10 bg-ink-900/70 p-4"><div className="flex flex-wrap justify-between gap-3"><div><span className="rounded-full border border-white/15 px-2.5 py-1 text-[11px] text-bone-300">{s.status==='finished'?'RP terminé':'Participation terminée'}</span><h3 className="mt-3 text-lg font-semibold text-bone-100">Avec {s.participants.filter(p=>p.character_id!==characterId).map(personName).join(', ')||'—'}</h3></div><span className="text-xs text-bone-500">{dateLabel(s.finished_at||own?.left_at||s.updated_at)}</span></div><p className="mt-2 flex items-center gap-2 text-sm text-bone-300"><MapPin size={15} className="text-gold-300"/>{s.location}</p>{history(s)}<p className="mt-3 text-[11px] text-bone-500">Archive consultable uniquement · aucune modification ni réouverture possible.</p></article>;})}</div>}
+  </section>;
+}
