@@ -4,6 +4,24 @@ import { supabase } from '@/lib/supabase';
 
 type Group = { id: string; name: string; group_type: 'personal' | 'mandatory'; category_key: string | null; image_url: string | null };
 
+async function normalizeImage(file: File): Promise<Blob> {
+  const bitmap = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Impossible de préparer cette image.');
+    context.drawImage(bitmap, 0, 0);
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(result => result ? resolve(result) : reject(new Error('Conversion de la photo impossible.')), 'image/jpeg', 0.9);
+    });
+    return blob;
+  } finally {
+    bitmap.close();
+  }
+}
+
 function groupKind(group: Group) {
   if (group.group_type === 'personal') return 'Groupe personnel';
   if (group.category_key === 'students') return 'Groupe obligatoire · Étudiants';
@@ -50,10 +68,15 @@ export default function GroupsAdmin() {
       const file = files[group.id];
       if (file) {
         if (!file.type.startsWith('image/')) throw new Error('Choisis un fichier image.');
-        if (file.size > 5 * 1024 * 1024) throw new Error('La photo doit faire 5 Mo maximum.');
-        const extension = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-        const path = `${group.id}/${crypto.randomUUID()}.${extension}`;
-        const { error: uploadError } = await supabase.storage.from('group-images').upload(path, file, { upsert: true, contentType: file.type });
+        if (file.size > 12 * 1024 * 1024) throw new Error('La photo doit faire 12 Mo maximum.');
+        let normalized: Blob;
+        try {
+          normalized = await normalizeImage(file);
+        } catch {
+          throw new Error('Cette photo ne peut pas être lue. Essaie de l’enregistrer en JPG ou PNG avant de la choisir.');
+        }
+        const path = `${group.id}/${crypto.randomUUID()}.jpg`;
+        const { error: uploadError } = await supabase.storage.from('group-images').upload(path, normalized, { upsert: true, contentType: 'image/jpeg', cacheControl: '3600' });
         if (uploadError) throw uploadError;
         const { data } = supabase.storage.from('group-images').getPublicUrl(path);
         imageUrl = data.publicUrl;
