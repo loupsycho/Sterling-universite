@@ -95,6 +95,7 @@ export default function MessagesApp({
   const [privateUnread, setPrivateUnread] = useState<Record<string, number>>({});
   const [groupUnread, setGroupUnread] = useState<Record<string, number>>({});
   const [mentionPickerOpen, setMentionPickerOpen] = useState(false);
+  const [groupMentionContacts, setGroupMentionContacts] = useState<Character[]>([]);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -253,7 +254,7 @@ export default function MessagesApp({
     setError('');
     const { data, error: messagesError } = await supabase
       .from('group_messages')
-      .select('id, group_id, sender_character_id, content, created_at')
+      .select('id, group_id, sender_character_id, content, created_at, mentioned_character_ids')
       .eq('group_id', group.id)
       .order('created_at', { ascending: true });
     if (messagesError) {
@@ -262,8 +263,12 @@ export default function MessagesApp({
       return;
     }
     setGroupMessages((data || []) as GroupMessage[]);
+    const { data: memberRows } = await supabase.from('group_conversation_members').select('character_id').eq('group_id', group.id);
+    const memberIds = new Set((memberRows || []).map((row: { character_id: string }) => row.character_id));
+    setGroupMentionContacts(contacts.filter((contact) => memberIds.has(contact.id)));
     const readAt = new Date().toISOString();
     await supabase.from('group_conversation_reads').upsert({ group_id: group.id, character_id: characterId, last_read_at: readAt }, { onConflict: 'group_id,character_id' });
+    await supabase.from('notifications').update({ is_read: true, read_at: readAt }).eq('recipient_character_id', characterId).eq('source_app', 'messages').eq('related_id', group.id).eq('is_read', false);
     setGroupUnread((current) => ({ ...current, [group.id]: 0 }));
   }
 
@@ -313,7 +318,7 @@ export default function MessagesApp({
     if (!selectedGroup || !messageContent.trim() || sending) return;
     setSending(true);
     setError('');
-    const mentionedIds = contacts.filter((contact) => messageContent.includes('@' + ((contact.first_name ? contact.first_name + ' ' : '') + contact.name))).map((contact) => contact.id);
+    const mentionedIds = groupMentionContacts.filter((contact) => messageContent.includes('@' + ((contact.first_name ? contact.first_name + ' ' : '') + contact.name))).map((contact) => contact.id);
     const { data, error: sendError } = await supabase.from('group_messages').insert({
       group_id: selectedGroup.id,
       sender_character_id: characterId,
@@ -352,6 +357,22 @@ export default function MessagesApp({
       setSending(false);
     }
   }
+
+  useEffect(() => {
+    const channel = supabase.channel('sterling-message-unread-' + characterId)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: 'recipient_character_id=eq.' + characterId }, (payload) => {
+        const senderId = String((payload.new as { sender_character_id?: string }).sender_character_id || '');
+        if (senderId) setPrivateUnread((current) => ({ ...current, [senderId]: (current[senderId] || 0) + 1 }));
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'group_messages' }, (payload) => {
+        const row = payload.new as { group_id?: string; sender_character_id?: string };
+        if (row.group_id && row.sender_character_id !== characterId && groupConversations.some((group) => group.id === row.group_id) && selectedGroup?.id !== row.group_id) {
+          setGroupUnread((current) => ({ ...current, [row.group_id as string]: (current[row.group_id as string] || 0) + 1 }));
+        }
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [characterId, groupConversations, selectedGroup?.id]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -783,7 +804,7 @@ export default function MessagesApp({
                 <div ref={bottomRef} />
               </div>
               {error && <p className="px-4 pb-2 text-sm text-red-300">{error}</p>}
-              {mentionPickerOpen && <div className="max-h-44 overflow-y-auto border-t border-gold-500/20 bg-ink-950 p-2">{contacts.map((contact) => <button key={contact.id} type="button" onClick={() => insertMention(contact)} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-bone-200 hover:bg-gold-500/10">@{contact.first_name} {contact.name}</button>)}</div>}
+              {mentionPickerOpen && <div className="max-h-44 overflow-y-auto border-t border-gold-500/20 bg-ink-950 p-2">{groupMentionContacts.map((contact) => <button key={contact.id} type="button" onClick={() => insertMention(contact)} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-bone-200 hover:bg-gold-500/10">@{contact.first_name} {contact.name}</button>)}</div>}
               <div className="flex items-end gap-2 border-t border-gold-500/20 p-3">
                 <button type="button" onClick={() => fileInputRef.current?.click()} disabled={sending} aria-label="Envoyer une photo" title="Envoyer une photo" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gold-500/30 text-xl text-gold-300 disabled:opacity-40">📷</button>
                 <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) handleGroupPhotoSelection(file); event.target.value = ''; }} />
