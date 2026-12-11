@@ -182,30 +182,33 @@ export default function SecretScoop({ characterId, adminOnly = false }: SecretSc
       return next;
     });
 
+    // Télécharger le fichier via le client Supabase puis afficher un blob local.
+    // Cela évite les échecs du navigateur lors de l'ouverture directe d'une URL signée.
     const { data, error: imageError } = await supabase.storage
       .from('secret-scoop-private')
-      .createSignedUrl(path, 3600);
+      .download(path);
 
     if (imageError) {
-      console.error('[Secret Scoop] Impossible de générer le lien photo :', imageError);
+      console.error('[Secret Scoop] Impossible de télécharger la photo :', imageError);
       setImageLoadErrors((previous) => ({
         ...previous,
-        [path]: imageError.message || 'Le lien sécurisé de la photo n’a pas pu être créé.',
+        [path]: imageError.message || 'Supabase n’a pas pu télécharger le fichier image.',
       }));
       return;
     }
 
-    if (!data?.signedUrl) {
+    if (!data || data.size === 0) {
       setImageLoadErrors((previous) => ({
         ...previous,
-        [path]: 'Supabase n’a pas retourné de lien sécurisé pour cette photo.',
+        [path]: 'Le fichier récupéré est vide.',
       }));
       return;
     }
 
+    const localImageUrl = URL.createObjectURL(data);
     setSignedImages((previous) => ({
       ...previous,
-      [path]: data.signedUrl,
+      [path]: localImageUrl,
     }));
   };
 
