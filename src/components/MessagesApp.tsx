@@ -475,7 +475,7 @@ export default function MessagesApp({
   }
 
   function getGroupImage(group: GroupConversation) {
-    if (group.image_url) return group.image_url;
+    if (group.image_url) return getDiscordCompatibleImageUrl(group.image_url) || group.image_url;
     if (group.category_key?.startsWith('activity:')) {
       const activity = group.category_key.slice('activity:'.length).replace(/^[^\p{L}]+/u, '').trim();
       const activityImages: Record<string, string> = {
