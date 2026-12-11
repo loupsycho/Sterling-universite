@@ -26,6 +26,7 @@ do $$
 declare
   def text;
 begin
+  if to_regprocedure('public.start_rp(uuid,uuid[],text)') is not null then
   def := pg_get_functiondef('public.start_rp(uuid,uuid[],text)'::regprocedure);
   def := replace(def,
     'public.start_rp(p_character_id uuid, p_participant_character_ids uuid[], p_location text)',
@@ -56,6 +57,7 @@ begin
   execute 'drop function public.start_rp(uuid,uuid[],text)';
   execute 'revoke all on function public.start_rp(uuid,uuid[],text,text) from public, anon';
   execute 'grant execute on function public.start_rp(uuid,uuid[],text,text) to authenticated';
+  end if;
 
   def := pg_get_functiondef('public.change_rp(uuid,uuid,uuid[],uuid[],text)'::regprocedure);
   def := replace(def,
