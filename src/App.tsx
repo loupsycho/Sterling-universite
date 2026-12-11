@@ -522,10 +522,14 @@ export default function App() {
     }
     setCharacterError('');
     setForm((current) => {
-      const selected = current.extracurricular_activities.includes(activity)
+      const removing = current.extracurricular_activities.includes(activity);
+      const selected = removing
         ? current.extracurricular_activities.filter((item) => item !== activity)
         : [...current.extracurricular_activities, activity];
-      return { ...current, extracurricular_activities: selected, extracurricular_activity: selected[0] || '' };
+      const responsibility = removing && current.university_responsibility === activityResponsibility(activity)
+        ? ''
+        : current.university_responsibility;
+      return { ...current, extracurricular_activities: selected, extracurricular_activity: selected[0] || '', university_responsibility: responsibility };
     });
   };
 
@@ -786,17 +790,12 @@ export default function App() {
     .map((character) => character.university_responsibility)
     .filter((value): value is string => Boolean(value));
 
-  const currentActivityResponsibility =
-    form.extracurricular_activity &&
-    form.extracurricular_activity !== 'Aucune activité'
-      ? activityResponsibility(form.extracurricular_activity)
-      : '';
+  const currentActivityResponsibilities = form.extracurricular_activities.map(activityResponsibility);
+  const currentActivityResponsibility = currentActivityResponsibilities[0] || '';
 
   const responsibilityOptions = [
     ...houseResponsibilities,
-    ...(currentActivityResponsibility
-      ? [currentActivityResponsibility]
-      : []),
+    ...currentActivityResponsibilities,
   ].filter(
     (responsibility) =>
       !occupiedResponsibilities.includes(responsibility) ||
