@@ -30,6 +30,8 @@ type Character = {
   character_type: string | null;
   course_position: string | null;
   extracurricular_activity: string | null;
+  extracurricular_activities?: string[];
+  sonority?: string | null;
   study_program: string | null;
   university_responsibility: string | null;
   staff_job: string | null;
@@ -44,6 +46,8 @@ type CharacterForm = {
   age: string;
   character_type: string;
   extracurricular_activity: string;
+  extracurricular_activities: string[];
+  sonority: string;
   study_program: string;
   university_responsibility: string;
   staff_job: string;
@@ -172,6 +176,8 @@ const emptyForm: CharacterForm = {
   age: '',
   character_type: 'Étudiant(e)',
   extracurricular_activity: '',
+  extracurricular_activities: [],
+  sonority: '',
   study_program: '',
   university_responsibility: '',
   staff_job: '',
@@ -388,7 +394,7 @@ export default function App() {
   }, [session]);
 
   const characterSelect =
-    'id, player_id, name, first_name, age, character_type, course_position, extracurricular_activity, study_program, university_responsibility, staff_job, housing, avatar_url';
+    'id, player_id, name, first_name, age, character_type, course_position, extracurricular_activity, extracurricular_activities, sonority, study_program, university_responsibility, staff_job, housing, avatar_url';
 
   useEffect(() => {
     if (!isAdmin || mode !== 'admin') return;
@@ -479,7 +485,7 @@ export default function App() {
   };
 
   const handleFormChange = (
-    field: keyof CharacterForm,
+    field: Exclude<keyof CharacterForm, 'extracurricular_activities'>,
     value: string
   ) => {
     setForm((current) => {
@@ -487,6 +493,8 @@ export default function App() {
 
       if (field === 'character_type') {
         updated.extracurricular_activity = '';
+        updated.extracurricular_activities = [];
+        updated.sonority = '';
         updated.study_program = '';
         updated.university_responsibility = '';
         updated.staff_job = '';
@@ -507,6 +515,15 @@ export default function App() {
     });
   };
 
+  const handleActivityToggle = (activity: string) => {
+    setForm((current) => {
+      const selected = current.extracurricular_activities.includes(activity)
+        ? current.extracurricular_activities.filter((item) => item !== activity)
+        : [...current.extracurricular_activities, activity];
+      return { ...current, extracurricular_activities: selected, extracurricular_activity: selected[0] || '' };
+    });
+  };
+
   const resetCharacterForm = () => {
     setForm(emptyForm);
     setEditingId(null);
@@ -523,7 +540,9 @@ export default function App() {
       first_name: character.first_name || '',
       age: character.age?.toString() || '',
       character_type: character.character_type || 'Étudiant(e)',
-      extracurricular_activity: character.extracurricular_activity || '',
+      extracurricular_activity: character.extracurricular_activity || character.extracurricular_activities?.[0] || '',
+      extracurricular_activities: character.extracurricular_activities?.length ? character.extracurricular_activities : (character.extracurricular_activity ? [character.extracurricular_activity] : []),
+      sonority: character.sonority || '',
       study_program: character.study_program || '',
       university_responsibility:
         character.university_responsibility || '',
@@ -574,12 +593,9 @@ export default function App() {
 
     const student = form.character_type === 'Étudiant(e)';
 
-    const extracurricular =
-      student &&
-      form.extracurricular_activity &&
-      form.extracurricular_activity !== 'Aucune activité'
-        ? form.extracurricular_activity
-        : null;
+    const extracurricularActivities = student ? form.extracurricular_activities : [];
+    const extracurricular = extracurricularActivities[0] || null;
+    const sonority = student ? form.sonority || null : null;
 
     const responsibility =
       student &&
@@ -606,6 +622,8 @@ export default function App() {
         p_study_program: studyProgram,
         p_university_responsibility: responsibility,
         p_staff_job: staffJob,
+        p_extracurricular_activities: extracurricularActivities,
+        p_sonority: sonority,
       });
 
       saveError = error;
@@ -618,6 +636,8 @@ export default function App() {
         character_type: form.character_type,
         course_position: null,
         extracurricular_activity: extracurricular,
+        extracurricular_activities: extracurricularActivities,
+        sonority,
         study_program: studyProgram,
         university_responsibility: responsibility,
         staff_job: staffJob,
@@ -1197,24 +1217,24 @@ export default function App() {
 
                 {form.character_type === 'Étudiant(e)' ? (
                   <>
-                    <label className="text-sm text-bone-300">
-                      Activité extrascolaire
-                      <select
-                        value={form.extracurricular_activity}
-                        onChange={(event) =>
-                          handleFormChange(
-                            'extracurricular_activity',
-                            event.target.value
-                          )
-                        }
-                        className={selectClass}
-                      >
-                        <option value="">Choisir une activité</option>
-                        {activities.map((activity) => (
-                          <option key={activity} value={activity}>
-                            {activity}
-                          </option>
+                    <div className="text-sm text-bone-300 sm:col-span-2">
+                      <p className="mb-2">Activités extrascolaires <span className="text-xs text-bone-500">(plusieurs choix possibles)</span></p>
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        {activities.filter((activity) => activity !== 'Aucune activité').map((activity) => (
+                          <label key={activity} className="flex items-center gap-2 rounded-lg border border-white/10 bg-ink-950 px-3 py-2 text-xs">
+                            <input type="checkbox" checked={form.extracurricular_activities.includes(activity)} onChange={() => handleActivityToggle(activity)} className="accent-yellow-500" />
+                            <span>{activity}</span>
+                          </label>
                         ))}
+                      </div>
+                    </div>
+                    <label className="text-sm text-bone-300">
+                      Sonorité
+                      <select value={form.sonority} onChange={(event) => handleFormChange('sonority', event.target.value)} className={selectClass}>
+                        <option value="">Aucune sonorité attribuée</option>
+                        <option value="Kappa Gold">Kappa Gold</option>
+                        <option value="Alpha King">Alpha King</option>
+                        <option value="Omega Crow">Omega Crow</option>
                       </select>
                     </label>
 
