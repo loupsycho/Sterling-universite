@@ -126,6 +126,7 @@ export default function SecretScoop({ characterId, adminOnly = false }: SecretSc
   const [messageImage, setMessageImage] = useState<File | null>(null);
 
   const [signedImages, setSignedImages] = useState<Record<string, string>>({});
+  const [imageLoadErrors, setImageLoadErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -175,16 +176,37 @@ export default function SecretScoop({ characterId, adminOnly = false }: SecretSc
   const loadPrivateImage = async (path: string) => {
     if (!path || signedImages[path]) return;
 
+    setImageLoadErrors((previous) => {
+      const next = { ...previous };
+      delete next[path];
+      return next;
+    });
+
     const { data, error: imageError } = await supabase.storage
       .from('secret-scoop-private')
       .createSignedUrl(path, 3600);
 
-    if (!imageError && data?.signedUrl) {
-      setSignedImages((previous) => ({
+    if (imageError) {
+      console.error('[Secret Scoop] Impossible de générer le lien photo :', imageError);
+      setImageLoadErrors((previous) => ({
         ...previous,
-        [path]: data.signedUrl,
+        [path]: imageError.message || 'Le lien sécurisé de la photo n’a pas pu être créé.',
       }));
+      return;
     }
+
+    if (!data?.signedUrl) {
+      setImageLoadErrors((previous) => ({
+        ...previous,
+        [path]: 'Supabase n’a pas retourné de lien sécurisé pour cette photo.',
+      }));
+      return;
+    }
+
+    setSignedImages((previous) => ({
+      ...previous,
+      [path]: data.signedUrl,
+    }));
   };
 
   const loadData = async () => {
@@ -1156,20 +1178,30 @@ export default function SecretScoop({ characterId, adminOnly = false }: SecretSc
                     {submission.content}
                   </p>
 
-                  {submission.image_url && (
+                  {submission.image_url && !signedImages[submission.image_url] && (
                     <button
                       type="button"
                       onClick={() => loadPrivateImage(submission.image_url!)}
                       className="text-xs text-gold-400 underline"
                     >
-                      Charger la photo jointe
+                      {imageLoadErrors[submission.image_url] ? 'Réessayer de charger la photo' : 'Charger la photo jointe'}
                     </button>
+                  )}
+
+                  {submission.image_url && imageLoadErrors[submission.image_url] && (
+                    <p className="rounded-lg border border-red-400/30 bg-red-950/30 p-2 text-xs text-red-300">
+                      Erreur de chargement de la photo : {imageLoadErrors[submission.image_url]}
+                    </p>
                   )}
 
                   {submission.image_url && signedImages[submission.image_url] && (
                     <img
                       src={signedImages[submission.image_url]}
                       alt="Pièce jointe"
+                      onError={() => setImageLoadErrors((previous) => ({
+                        ...previous,
+                        [submission.image_url!]: 'Le lien est créé, mais le navigateur ne parvient pas à afficher le fichier image.',
+                      }))}
                       className="w-full max-h-64 object-contain rounded-lg"
                     />
                   )}
