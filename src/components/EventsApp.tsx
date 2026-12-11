@@ -87,7 +87,7 @@ export default function EventsApp({ characterId, playerId, characterType }: Prop
     if (event.status === 'completed') return false;
     const start = new Date(event.starts_at).getTime();
     const end = event.ends_at ? new Date(event.ends_at).getTime() : Number.POSITIVE_INFINITY;
-    return event.status === 'active' || (now >= start && now <= end);
+    return now >= start && now <= end;
   }), [events, now]);
   const upcoming = events.filter(event => event.status !== 'completed' && (event.status === 'active' || !event.ends_at || new Date(event.ends_at).getTime() >= now) && new Date(event.starts_at).getTime() > now || event.id === activeEvent?.id);
   const archives = events.filter(event => event.status === 'completed' || (event.ends_at && new Date(event.ends_at).getTime() < now));
