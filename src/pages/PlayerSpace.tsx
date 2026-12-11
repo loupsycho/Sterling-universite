@@ -1,11 +1,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
-  Camera,
+  Heart,
   CalendarDays,
   ContactRound,
   GraduationCap,
-  Link2,
+  Instagram,
   Mail,
   Newspaper,
   Sparkles,
@@ -1273,7 +1273,7 @@ export default function PlayerSpace({ playerId, displayName }: Props) {
                         {notificationCounts.instagram}
                       </span>
                     )}
-                    <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#b99a61]/30 bg-[#c6a15b]/[0.07] text-[#d8bc80] transition group-hover:border-[#d8bc80]/60 group-hover:bg-[#c6a15b]/[0.13]"><Camera size={30} strokeWidth={1.5} /></span>
+                    <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#b99a61]/30 bg-[#c6a15b]/[0.07] text-[#d8bc80] transition group-hover:border-[#d8bc80]/60 group-hover:bg-[#c6a15b]/[0.13]"><Instagram size={30} strokeWidth={1.5} /></span>
                     <p className="mt-3 text-sm font-medium text-bone-100">
                       Instagram
                     </p>
@@ -1346,7 +1346,7 @@ export default function PlayerSpace({ playerId, displayName }: Props) {
                         {notificationCounts.links}
                       </span>
                     )}
-                    <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#b99a61]/30 bg-[#c6a15b]/[0.07] text-[#d8bc80] transition group-hover:border-[#d8bc80]/60 group-hover:bg-[#c6a15b]/[0.13]"><Link2 size={30} strokeWidth={1.5} /></span>
+                    <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#b99a61]/30 bg-[#c6a15b]/[0.07] text-[#d8bc80] transition group-hover:border-[#d8bc80]/60 group-hover:bg-[#c6a15b]/[0.13]"><Heart size={30} strokeWidth={1.5} /></span>
                     <p className="mt-3 text-sm font-medium text-bone-100">
                       Liens
                     </p>
