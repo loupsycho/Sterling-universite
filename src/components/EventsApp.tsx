@@ -225,15 +225,7 @@ export default function EventsApp({ characterId, characterType }: Props) {
         </article>
         <article className="rounded-2xl border border-gold-500/25 bg-ink-900/70 p-5 space-y-3">
           <div><h3 className="text-lg font-semibold text-gold-300">🤝 Les duos du bal</h3><p className="text-sm text-bone-400">Liste visible par tous les membres : les personnages indiqués ici sont ceux qui ont choisi de venir ensemble.</p></div>
-          {acceptedPartnerships.filter(pair => {
-            const first = characters.find(item => item.id === pair.inviter_character_id);
-            const second = characters.find(item => item.id === pair.invitee_character_id);
-            return first?.character_type === characterType && second?.character_type === characterType;
-          }).length === 0 ? <p className="text-sm text-bone-400">Aucun duo confirmé pour le moment.</p> : <div className="space-y-2">{acceptedPartnerships.filter(pair => {
-            const first = characters.find(item => item.id === pair.inviter_character_id);
-            const second = characters.find(item => item.id === pair.invitee_character_id);
-            return first?.character_type === characterType && second?.character_type === characterType;
-          }).map(pair => {
+          {acceptedPartnerships.length === 0 ? <p className="text-sm text-bone-400">Aucun duo confirmé pour le moment.</p> : <div className="space-y-2">{acceptedPartnerships.map(pair => {
             const first = characters.find(item => item.id === pair.inviter_character_id);
             const second = characters.find(item => item.id === pair.invitee_character_id);
             return <div key={pair.id} className="flex items-center justify-between gap-3 rounded-xl border border-gold-500/15 bg-ink-950/60 p-3"><span className="text-sm font-medium text-bone-100">{characterLabel(first)}</span><span className="text-gold-300">♥</span><span className="text-right text-sm font-medium text-bone-100">{characterLabel(second)}</span></div>;
