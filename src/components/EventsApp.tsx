@@ -94,40 +94,28 @@ export default function EventsApp({ characterId, characterType }: Props) {
   const preparationEvent = upcoming.find(event => new Date(event.starts_at).getTime() > now) || activeEvent || null;
 
   const myInvitations = invitations.filter(item => item.event_id === preparationEvent?.id && (item.inviter_character_id === characterId || item.invitee_character_id === characterId));
-  const incoming = myInvitations.filter(item => item.invitee_character_id === characterId && item.status === 'pending');
-  const outgoing = myInvitations.find(item => item.inviter_character_id === characterId && item.status === 'pending');
   const accepted = myInvitations.find(item => item.status === 'accepted');
   const acceptedPartnerId = accepted ? (accepted.inviter_character_id === characterId ? accepted.invitee_character_id : accepted.inviter_character_id) : null;
   const acceptedPartnerships = invitations.filter(item => item.event_id === preparationEvent?.id && item.status === 'accepted');
   const acceptedPartner = characters.find(item => item.id === acceptedPartnerId);
-  const incomingFrom = (id: string) => characters.find(item => item.id === id);
   const canChoosePartner = !!preparationEvent && new Date(preparationEvent.starts_at).getTime() > now && preparationEvent.status !== 'completed';
   const canSubmitOutfit = !!activeEvent && now >= new Date(activeEvent.starts_at).getTime() && (!activeEvent.ends_at || now <= new Date(activeEvent.ends_at).getTime());
   const myOutfit = outfits.find(item => item.event_id === activeEvent?.id && item.character_id === characterId) || null;
 
-  async function sendInvitation() {
-    if (!preparationEvent || !selectedPartner || partnerBusy) return;
+  async function savePartner(partnerId: string | null) {
+    if (!preparationEvent || partnerBusy) return;
     setPartnerBusy(true);
     setError('');
-    const { error: inviteError } = await supabase.rpc('invite_event_partner', {
+    const { error: saveError } = await supabase.rpc('set_event_partner', {
       p_event_id: preparationEvent.id,
-      p_inviter_character_id: characterId,
-      p_invitee_character_id: selectedPartner,
+      p_character_id: characterId,
+      p_partner_character_id: partnerId,
     });
-    if (inviteError) setError(inviteError.message);
-    else { setSelectedPartner(''); await loadEventData(); }
-    setPartnerBusy(false);
-  }
-
-  async function answerInvitation(id: string, accept: boolean) {
-    setPartnerBusy(true);
-    setError('');
-    const { error: responseError } = await supabase.rpc('respond_event_partner_invitation', {
-      p_invitation_id: id,
-      p_accept: accept,
-    });
-    if (responseError) setError(responseError.message);
-    else await loadEventData();
+    if (saveError) setError(saveError.message);
+    else {
+      setSelectedPartner('');
+      await loadEventData();
+    }
     setPartnerBusy(false);
   }
 
@@ -221,15 +209,22 @@ export default function EventsApp({ characterId, characterType }: Props) {
       {preparationEvent && <div className="space-y-5">
         <div><p className="text-xs uppercase tracking-[0.3em] text-gold-300">Préparatifs</p><h2 className="mt-2 text-2xl font-semibold text-bone-100">{preparationEvent.title}</h2><p className="mt-1 text-sm text-bone-400">{canChoosePartner ? 'Tu peux préparer ton accompagnement dès maintenant.' : 'L’événement a commencé : les préparatifs du partenaire sont clos.'}</p></div>
         <article className="rounded-2xl border border-gold-500/25 bg-ink-900/70 p-5 space-y-4">
-          <div><h3 className="text-lg font-semibold text-gold-300">💌 Choisir son ou sa partenaire</h3><p className="mt-2 text-sm leading-relaxed text-bone-300">Venir accompagné est facultatif : tu peux participer seul(e). Avant de choisir quelqu’un, envoie-lui une invitation et attends son accord. Un étudiant peut uniquement inviter un étudiant ; un membre du personnel peut uniquement inviter un autre membre du personnel.</p></div>
-          {acceptedPartner && <p className="rounded-xl border border-green-500/30 bg-green-500/5 p-3 text-sm text-green-200">Partenaire confirmé : <strong>{characterLabel(acceptedPartner)}</strong></p>}
-          {canChoosePartner && incoming.map(invite => <div key={invite.id} className="rounded-xl border border-gold-500/20 p-3"><p className="text-sm text-bone-200">{characterLabel(incomingFrom(invite.inviter_character_id))} souhaite t’inviter au bal.</p><div className="mt-3 flex gap-2"><button type="button" disabled={partnerBusy} onClick={() => void answerInvitation(invite.id,true)} className="rounded-lg bg-gold-500 px-4 py-2 text-xs font-semibold text-ink-950 disabled:opacity-50">Accepter</button><button type="button" disabled={partnerBusy} onClick={() => void answerInvitation(invite.id,false)} className="rounded-lg border border-white/20 px-4 py-2 text-xs text-bone-200 disabled:opacity-50">Refuser</button></div></div>)}
-          {outgoing && <p className="rounded-xl border border-white/10 p-3 text-sm text-bone-300">Invitation envoyée à {characterLabel(incomingFrom(outgoing.invitee_character_id))}. En attente de sa réponse.</p>}
-          {!acceptedPartner && !incoming.length && !outgoing && canChoosePartner && <div className="space-y-3"><label className="block text-sm text-bone-200">Personnages disponibles ({characterType === 'Étudiant(e)' ? 'étudiants' : 'professionnels'} uniquement)<select value={selectedPartner} onChange={event => setSelectedPartner(event.target.value)} className="mt-2 w-full rounded-lg border border-white/10 bg-ink-950 px-3 py-3 text-sm text-bone-100"><option value="">Choisir un personnage…</option>{characters.filter(character => character.id !== characterId && character.character_type === characterType && !invitations.some(invite => invite.event_id === preparationEvent?.id && (invite.status === 'accepted' || invite.status === 'pending') && (invite.inviter_character_id === character.id || invite.invitee_character_id === character.id))).map(character => <option key={character.id} value={character.id}>{characterLabel(character)}</option>)}</select></label><button type="button" disabled={!selectedPartner || partnerBusy} onClick={() => void sendInvitation()} className="rounded-xl bg-gold-500 px-4 py-3 text-sm font-semibold text-ink-950 disabled:cursor-not-allowed disabled:opacity-40">{partnerBusy ? 'Envoi…' : 'Envoyer une invitation'}</button></div>}
-          {!acceptedPartner && !incoming.length && !outgoing && !canChoosePartner && <p className="text-sm text-bone-400">Tu peux participer seul(e), sans partenaire.</p>}
+          <div><h3 className="text-lg font-semibold text-gold-300">🤝 Choisir avec qui venir au bal</h3><p className="mt-2 text-sm leading-relaxed text-bone-300">Tu peux venir seul(e) ou choisir directement un personnage avec qui ton personnage vient au bal. Mettez-vous d’accord en RP : l’application sert uniquement à afficher votre duo. Un étudiant choisit un étudiant ; un membre du personnel choisit un autre membre du personnel.</p></div>
+          {acceptedPartner && <p className="rounded-xl border border-green-500/30 bg-green-500/5 p-3 text-sm text-green-200">Tu as choisi : <strong>{characterLabel(acceptedPartner)}</strong></p>}
+          {canChoosePartner && <div className="space-y-3">
+            <label className="block text-sm text-bone-200">Personnages disponibles ({characterType === 'Étudiant(e)' ? 'étudiants' : 'professionnels'} uniquement)
+              <select value={selectedPartner} onChange={event => setSelectedPartner(event.target.value)} className="mt-2 w-full rounded-lg border border-white/10 bg-ink-950 px-3 py-3 text-sm text-bone-100">
+                <option value="">Choisir un personnage…</option>
+                {characters.filter(character => character.id !== characterId && character.character_type === characterType && !acceptedPartnerships.some(pair => pair.inviter_character_id === character.id || pair.invitee_character_id === character.id)).map(character => <option key={character.id} value={character.id}>{characterLabel(character)}</option>)}
+              </select>
+            </label>
+            <button type="button" disabled={!selectedPartner || partnerBusy} onClick={() => void savePartner(selectedPartner)} className="rounded-xl bg-gold-500 px-4 py-3 text-sm font-semibold text-ink-950 disabled:cursor-not-allowed disabled:opacity-40">{partnerBusy ? 'Enregistrement…' : acceptedPartner ? 'Modifier mon choix' : 'Enregistrer mon choix'}</button>
+            {acceptedPartner && <button type="button" disabled={partnerBusy} onClick={() => void savePartner(null)} className="rounded-xl border border-white/20 px-4 py-3 text-sm text-bone-200 disabled:opacity-50">Supprimer mon partenaire</button>}
+          </div>}
+          {!canChoosePartner && <p className="text-sm text-bone-400">La période de choix du partenaire est terminée. Tu peux participer seul(e).</p>}
         </article>
         <article className="rounded-2xl border border-gold-500/25 bg-ink-900/70 p-5 space-y-3">
-          <div><h3 className="text-lg font-semibold text-gold-300">🤝 Les duos du bal</h3><p className="text-sm text-bone-400">Liste visible par tous les membres : seuls les duos ayant accepté leur invitation apparaissent ici.</p></div>
+          <div><h3 className="text-lg font-semibold text-gold-300">🤝 Les duos du bal</h3><p className="text-sm text-bone-400">Liste visible par tous les membres : les personnages indiqués ici sont ceux qui ont choisi de venir ensemble.</p></div>
           {acceptedPartnerships.length === 0 ? <p className="text-sm text-bone-400">Aucun duo confirmé pour le moment.</p> : <div className="space-y-2">{acceptedPartnerships.map(pair => {
             const first = characters.find(item => item.id === pair.inviter_character_id);
             const second = characters.find(item => item.id === pair.invitee_character_id);
