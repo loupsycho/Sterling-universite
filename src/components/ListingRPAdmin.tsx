@@ -6,7 +6,7 @@ type Character={id:string;name:string;first_name:string|null};
 type Player={id:string;discord_username:string|null;characters:Character[]};
 type Participant={id:string;character_id:string|null;character_name:string;first_name:string|null;player_id:string|null;discord_username:string|null;joined_at:string;left_at:string|null};
 type EventRow={id:string;action:'begin'|'change'|'finish';actor_character_name:string;actor_first_name:string|null;details:Record<string,unknown>;created_at:string};
-type RpSession={id:string;rp_type:'normal'|'event';status:'active'|'finished';created_at:string;updated_at:string;finished_at:string|null;participants:Participant[];events:EventRow[]};
+type RpSession={id:string;rp_type:'normal'|'event';status:'active'|'finished';location:string;created_at:string;updated_at:string;finished_at:string|null;participants:Participant[];events:EventRow[]};
 type AdminData={players:Player[];sessions:RpSession[]};
 const label=(p:{first_name:string|null;character_name?:string;name?:string})=>[p.first_name,p.character_name||p.name].filter(Boolean).join(' ');
 const dateLabel=(v:string)=>new Date(v).toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'});
