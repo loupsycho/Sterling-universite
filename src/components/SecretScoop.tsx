@@ -523,6 +523,32 @@ export default function SecretScoop({ characterId, adminOnly = false }: SecretSc
     }
   };
 
+  const saveSubmissionPhoto = async (path: string, submissionId: string) => {
+    try {
+      setError('');
+      const { data, error: downloadError } = await supabase.storage.from('secret-scoop-private').download(path);
+      if (downloadError) throw downloadError;
+      if (!data || data.size === 0) throw new Error('Le fichier image est vide ou inaccessible.');
+      const mime = data.type || 'image/jpeg';
+      const extension = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : mime.includes('gif') ? 'gif' : 'jpg';
+      const file = new File([data], 'secret-scoop-' + submissionId + '.' + extension, { type: mime });
+      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'Photo Secret Scoop' });
+        notify('Photo prête à être enregistrée ou partagée.');
+        return;
+      }
+      const objectUrl = URL.createObjectURL(data);
+      const link = document.createElement('a');
+      link.href = objectUrl; link.download = file.name; link.style.display = 'none';
+      document.body.appendChild(link); link.click(); link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+      notify('Téléchargement lancé. Vérifie le dossier Téléchargements.');
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      console.error('[Secret Scoop] Enregistrement photo impossible:', err);
+      setError(err instanceof Error ? err.message : 'Impossible d’enregistrer cette photo.');
+    }
+  };
   const reviewSubmission = async (
     submission: ScoopSubmission,
     status: 'approved' | 'rejected'
@@ -551,13 +577,9 @@ export default function SecretScoop({ characterId, adminOnly = false }: SecretSc
     setSending(true);
     setError('');
     try {
-      const { data: deleted, error: deleteError } = await supabase.rpc('delete_scoop_post', {
-        p_post_id: postId,
-      });
-      if (deleteError) throw deleteError;
-      if (deleted !== true) {
-        throw new Error("La publication n'a pas été supprimée. Vérifie tes droits administrateur puis réessaie.");
-      }
+      const { data: deleted, error: deleteError } = await supabase.rpc('delete_scoop_post', { p_post_id: postId });
+      if (deleteError) throw new Error('Suppression refusée par la base : ' + deleteError.message);
+      if (deleted !== true) throw new Error('La base n’a supprimé aucune ligne (réponse : ' + String(deleted) + '). Vérifie que cette publication existe encore.');
 
       setPosts((previous) => previous.filter((post) => post.id !== postId));
       setEditingPostId(null);
@@ -1310,19 +1332,7 @@ export default function SecretScoop({ characterId, adminOnly = false }: SecretSc
                       {submission.image_url && signedImages[submission.image_url] && (
                         <div className="mt-3 space-y-2">
                           <img src={signedImages[submission.image_url]} alt="Photo envoyée avec la proposition" className="w-full max-h-64 rounded-lg object-contain" />
-                          <button type="button" onClick={() => {
-                            const imageUrl = signedImages[submission.image_url!];
-                            const opened = window.open(imageUrl, '_blank', 'noopener,noreferrer');
-                            if (!opened) {
-                              const link = document.createElement('a');
-                              link.href = imageUrl;
-                              link.target = '_blank';
-                              link.rel = 'noopener noreferrer';
-                              document.body.appendChild(link);
-                              link.click();
-                              link.remove();
-                            }
-                          }} className="inline-flex rounded-lg border border-gold-500/30 px-3 py-2 text-xs text-gold-300">↗ Ouvrir / enregistrer la photo</button>
+                          <button type="button" onClick={() => void saveSubmissionPhoto(submission.image_url!, submission.id)} className="inline-flex rounded-lg border border-gold-500/30 px-3 py-2 text-xs text-gold-300">↓ Enregistrer / partager la photo</button>
                           <p className="text-[10px] text-bone-500">Sur téléphone, ouvre l’image puis maintiens le doigt dessus pour l’enregistrer dans ta galerie ou tes fichiers.</p>
                         </div>
                       )}
