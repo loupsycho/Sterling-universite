@@ -526,27 +526,21 @@ export default function SecretScoop({ characterId, adminOnly = false }: SecretSc
   const saveSubmissionPhoto = async (path: string, submissionId: string) => {
     try {
       setError('');
-      const { data, error: downloadError } = await supabase.storage.from('secret-scoop-private').download(path);
-      if (downloadError) throw downloadError;
-      if (!data || data.size === 0) throw new Error('Le fichier image est vide ou inaccessible.');
-      const mime = data.type || 'image/jpeg';
-      const extension = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : mime.includes('gif') ? 'gif' : 'jpg';
-      const file = new File([data], 'secret-scoop-' + submissionId + '.' + extension, { type: mime });
-      if (navigator.share && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: 'Photo Secret Scoop' });
-        notify('Photo prête à être enregistrée ou partagée.');
-        return;
-      }
-      const objectUrl = URL.createObjectURL(data);
-      const link = document.createElement('a');
-      link.href = objectUrl; link.download = file.name; link.style.display = 'none';
-      document.body.appendChild(link); link.click(); link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
-      notify('Téléchargement lancé. Vérifie le dossier Téléchargements.');
+      setSuccess('Préparation du téléchargement…');
+      const filename = 'secret-scoop-' + submissionId + '.jpg';
+      const { data, error: signedUrlError } = await supabase.storage
+        .from('secret-scoop-private')
+        .createSignedUrl(path, 60, { download: filename });
+      if (signedUrlError) throw signedUrlError;
+      if (!data?.signedUrl) throw new Error('Supabase n’a pas fourni de lien de téléchargement.');
+      // Le lien signé porte Content-Disposition: attachment, ce qui déclenche
+      // le téléchargement Android au lieu d’ouvrir un blob dans la WebView Discord.
+      window.location.assign(data.signedUrl);
+      setSuccess('Téléchargement demandé. Vérifie les notifications Android ou le dossier Téléchargements.');
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
       console.error('[Secret Scoop] Enregistrement photo impossible:', err);
       setError(err instanceof Error ? err.message : 'Impossible d’enregistrer cette photo.');
+      setSuccess('');
     }
   };
   const reviewSubmission = async (
