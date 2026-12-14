@@ -124,49 +124,39 @@ export default function EventsApp({ characterId, characterType }: Props) {
   }
 
   async function submitOutfit(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file || !activeEvent || !canSubmitOutfit) return;
-    setOutfitError('');
-    setOutfitMessage('');
-    if (!['image/jpeg','image/png','image/webp'].includes(file.type)) {
-      setOutfitError('Choisis une image JPG, PNG ou WEBP.');
-      event.target.value = '';
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      setOutfitError('La photo ne doit pas dépasser 10 Mo.');
-      event.target.value = '';
-      return;
-    }
+    const files = Array.from(event.target.files || []);
+    if (!files.length || !activeEvent || !canSubmitOutfit) return;
+    setOutfitError(''); setOutfitMessage('');
+    const remaining = 4 - myOutfits.length;
+    if (files.length > remaining) { setOutfitError('Tu peux encore ajouter ' + remaining + ' photo(s) maximum.'); event.target.value = ''; return; }
+    if (files.some(file => !['image/jpeg','image/png','image/webp'].includes(file.type))) { setOutfitError('Choisis uniquement des images JPG, PNG ou WEBP.'); event.target.value = ''; return; }
+    if (files.some(file => file.size > 10 * 1024 * 1024)) { setOutfitError('Chaque photo ne doit pas dépasser 10 Mo.'); event.target.value = ''; return; }
     setOutfitBusy(true);
-    const path = `${activeEvent.id}/${characterId}/${crypto.randomUUID()}.${file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'}`;
-    const { error: uploadError } = await supabase.storage.from('university-event-outfits').upload(path, file, { contentType: file.type, upsert: false });
-    if (uploadError) {
-      setOutfitError(uploadError.message);
-      setOutfitBusy(false);
-      return;
+    const uploadedPaths: string[] = [];
+    const rows: { event_id: string; character_id: string; image_url: string; caption: null; order_index: number }[] = [];
+    for (let index = 0; index < files.length; index += 1) {
+      const file = files[index];
+      const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+      const path = activeEvent.id + '/' + characterId + '/' + crypto.randomUUID() + '.' + extension;
+      const { error: uploadError } = await supabase.storage.from('university-event-outfits').upload(path, file, { contentType: file.type, upsert: false });
+      if (uploadError) { if (uploadedPaths.length) await supabase.storage.from('university-event-outfits').remove(uploadedPaths); setOutfitError(uploadError.message); setOutfitBusy(false); event.target.value = ''; return; }
+      uploadedPaths.push(path);
+      const { data } = supabase.storage.from('university-event-outfits').getPublicUrl(path);
+      rows.push({ event_id: activeEvent.id, character_id: characterId, image_url: data.publicUrl, caption: null, order_index: myOutfits.length + index });
     }
-    const { data } = supabase.storage.from('university-event-outfits').getPublicUrl(path);
-    const { error: saveError } = await supabase.from('event_outfits').upsert({
-      event_id: activeEvent.id,
-      character_id: characterId,
-      image_url: data.publicUrl,
-      caption: caption.trim() || null,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: 'event_id,character_id' });
-    if (saveError) {
-      await supabase.storage.from('university-event-outfits').remove([path]);
-      setOutfitError(saveError.message);
-    } else {
-      if (myOutfit?.image_url) {
-        const oldPath = storagePath(myOutfit.image_url);
-        if (oldPath) await supabase.storage.from('university-event-outfits').remove([oldPath]);
-      }
-      setOutfitMessage('Ta tenue a bien été déposée !');
-      await loadEventData();
-    }
+    const { error: saveError } = await supabase.from('event_outfits').insert(rows);
+    if (saveError) { await supabase.storage.from('university-event-outfits').remove(uploadedPaths); setOutfitError(saveError.message); }
+    else { setOutfitMessage('Tes photos ont bien été déposées !'); await loadEventData(); }
+    setOutfitBusy(false); event.target.value = '';
+  }
+
+  async function deleteOutfit(outfit: Outfit) {
+    if (outfit.character_id !== characterId || outfitBusy) return;
+    setOutfitBusy(true); setOutfitError('');
+    const { error: deleteError } = await supabase.from('event_outfits').delete().eq('id', outfit.id);
+    if (deleteError) setOutfitError(deleteError.message);
+    else { const path = storagePath(outfit.image_url); if (path) await supabase.storage.from('university-event-outfits').remove([path]); setOutfitMessage('Photo supprimée.'); await loadEventData(); }
     setOutfitBusy(false);
-    event.target.value = '';
   }
 
   function card(event: EventRow, isActive = false) {
