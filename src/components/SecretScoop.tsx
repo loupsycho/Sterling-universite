@@ -546,7 +546,7 @@ export default function SecretScoop({ characterId, adminOnly = false }: SecretSc
   };
 
   const deletePost = async (postId: string) => {
-    if (!isAdmin || !window.confirm('Supprimer définitivement cette publication ?')) return;
+    if (!isAdmin) return;
 
     setSending(true);
     setError('');
@@ -1310,7 +1310,20 @@ export default function SecretScoop({ characterId, adminOnly = false }: SecretSc
                       {submission.image_url && signedImages[submission.image_url] && (
                         <div className="mt-3 space-y-2">
                           <img src={signedImages[submission.image_url]} alt="Photo envoyée avec la proposition" className="w-full max-h-64 rounded-lg object-contain" />
-                          <a href={signedImages[submission.image_url]} download={`secret-scoop-${submission.id}`} className="inline-flex rounded-lg border border-gold-500/30 px-3 py-2 text-xs text-gold-300">↓ Enregistrer la photo</a>
+                          <button type="button" onClick={() => {
+                            const imageUrl = signedImages[submission.image_url!];
+                            const opened = window.open(imageUrl, '_blank', 'noopener,noreferrer');
+                            if (!opened) {
+                              const link = document.createElement('a');
+                              link.href = imageUrl;
+                              link.target = '_blank';
+                              link.rel = 'noopener noreferrer';
+                              document.body.appendChild(link);
+                              link.click();
+                              link.remove();
+                            }
+                          }} className="inline-flex rounded-lg border border-gold-500/30 px-3 py-2 text-xs text-gold-300">↗ Ouvrir / enregistrer la photo</button>
+                          <p className="text-[10px] text-bone-500">Sur téléphone, ouvre l’image puis maintiens le doigt dessus pour l’enregistrer dans ta galerie ou tes fichiers.</p>
                         </div>
                       )}
                       {submission.reviewed_at && (
@@ -1341,7 +1354,7 @@ export default function SecretScoop({ characterId, adminOnly = false }: SecretSc
                               <p className="mt-1 text-[10px] text-bone-500">{post.post_type === 'verified' ? 'Vérifié' : 'Rumeur'} · {(post.target_character_ids?.length ? post.target_character_ids : post.target_character_id ? [post.target_character_id] : []).map(displayName).join(', ') || 'Sans cible'}</p>
                             </div>
                             <div className="flex shrink-0 items-center gap-2">
-                              <button type="button" onClick={() => deletePost(post.id)} className="rounded-lg border border-red-400/30 px-3 py-2 text-xs text-red-300">Supprimer</button>
+                              <button type="button" disabled={sending} onClick={() => void deletePost(post.id)} className="rounded-lg border border-red-400/30 px-3 py-2 text-xs text-red-300 disabled:opacity-40">Supprimer</button>
                               <button type="button" onClick={() => {
                               setEditingPostId(post.id);
                               setEditPostType(post.post_type);
