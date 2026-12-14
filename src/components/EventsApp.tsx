@@ -99,9 +99,9 @@ export default function EventsApp({ characterId, characterType }: Props) {
   const acceptedPartnerships = invitations.filter(item => item.event_id === preparationEvent?.id && item.status === 'accepted');
   const acceptedPartner = characters.find(item => item.id === acceptedPartnerId);
   const canChoosePartner = !!preparationEvent && new Date(preparationEvent.starts_at).getTime() > now && preparationEvent.status !== 'completed';
-  const canSubmitOutfit = !!activeEvent && now >= new Date(activeEvent.starts_at).getTime() && (!activeEvent.ends_at || now <= new Date(activeEvent.ends_at).getTime());
-  const myOutfits = outfits.filter(item => item.event_id === activeEvent?.id && item.character_id === characterId).sort((a, b) => a.order_index - b.order_index);
-  const eventOutfits = outfits.filter(item => item.event_id === activeEvent?.id);
+  const canSubmitOutfit = !!preparationEvent && preparationEvent.status !== 'completed' && (!preparationEvent.ends_at || new Date(preparationEvent.ends_at).getTime() >= now);
+  const myOutfits = outfits.filter(item => item.event_id === preparationEvent?.id && item.character_id === characterId).sort((a, b) => a.order_index - b.order_index);
+  const eventOutfits = outfits.filter(item => item.event_id === preparationEvent?.id);
   const outfitCharacters = [...new Set(eventOutfits.map(item => item.character_id))].map(id => ({ character: characters.find(item => item.id === id), photos: eventOutfits.filter(item => item.character_id === id).sort((a, b) => a.order_index - b.order_index) })).filter(item => item.character);
 
   async function savePartner(partnerId: string | null) {
@@ -123,7 +123,7 @@ export default function EventsApp({ characterId, characterType }: Props) {
 
   async function submitOutfit(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files || []);
-    if (!files.length || !activeEvent || !canSubmitOutfit) return;
+    if (!files.length || !preparationEvent || !canSubmitOutfit) return;
     setOutfitError(''); setOutfitMessage('');
     const remaining = 4 - myOutfits.length;
     if (files.length > remaining) { setOutfitError('Tu peux encore ajouter ' + remaining + ' photo(s) maximum.'); event.target.value = ''; return; }
@@ -135,12 +135,12 @@ export default function EventsApp({ characterId, characterType }: Props) {
     for (let index = 0; index < files.length; index += 1) {
       const file = files[index];
       const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
-      const path = activeEvent.id + '/' + characterId + '/' + crypto.randomUUID() + '.' + extension;
+      const path = preparationEvent.id + '/' + characterId + '/' + crypto.randomUUID() + '.' + extension;
       const { error: uploadError } = await supabase.storage.from('university-event-outfits').upload(path, file, { contentType: file.type, upsert: false });
       if (uploadError) { if (uploadedPaths.length) await supabase.storage.from('university-event-outfits').remove(uploadedPaths); setOutfitError(uploadError.message); setOutfitBusy(false); event.target.value = ''; return; }
       uploadedPaths.push(path);
       const { data } = supabase.storage.from('university-event-outfits').getPublicUrl(path);
-      rows.push({ event_id: activeEvent.id, character_id: characterId, image_url: data.publicUrl, caption: null, order_index: (myOutfits.length ? Math.max(...myOutfits.map(item => item.order_index)) + 1 : 0) + index });
+      rows.push({ event_id: preparationEvent.id, character_id: characterId, image_url: data.publicUrl, caption: null, order_index: (myOutfits.length ? Math.max(...myOutfits.map(item => item.order_index)) + 1 : 0) + index });
     }
     const { error: saveError } = await supabase.from('event_outfits').insert(rows);
     if (saveError) { await supabase.storage.from('university-event-outfits').remove(uploadedPaths); setOutfitError(saveError.message); }
