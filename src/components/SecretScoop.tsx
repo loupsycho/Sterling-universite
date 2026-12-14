@@ -582,37 +582,77 @@ export default function SecretScoop({ characterId, adminOnly = false }: SecretSc
   };
 
   const publishSubmission = async (submission: ScoopSubmission) => {
-    const { error: insertError } = await supabase
-      .from('scoop_posts')
-      .insert({
-        post_type: 'rumor',
-        content: `${submission.content}\n\n${SIGNATURE}`,
-        target_character_id: submission.submission_source === 'player' ? submission.character_id : null,
-        target_character_ids: submission.submission_source === 'player' ? [submission.character_id] : [],
-        categories: ['AUTRE'],
-        image_url: null,
-        created_by: (await supabase.auth.getUser()).data.user?.id,
-      });
+    setSending(true);
+    setError('');
 
-    if (insertError) {
-      setError(insertError.message);
-      return;
+    try {
+      let publishedImageUrl: string | null = null;
+
+      // Les photos envoyées par les joueurs restent privées dans la boîte de réception.
+      // Au moment de publier, on en crée une copie publique pour l'afficher dans le fil.
+      if (submission.image_url) {
+        const { data: imageBlob, error: downloadError } = await supabase.storage
+          .from('secret-scoop-private')
+          .download(submission.image_url);
+        if (downloadError) throw downloadError;
+        if (!imageBlob || imageBlob.size === 0) {
+          throw new Error('La photo jointe est vide ou introuvable.');
+        }
+
+        const extension = submission.image_url.split('.').pop()?.split('?')[0] || 'jpg';
+        const imageFile = new File([imageBlob], `scoop-${submission.id}.${extension}`, {
+          type: imageBlob.type || 'image/jpeg',
+        });
+        publishedImageUrl = await uploadPublicImage(imageFile, 'posts');
+      }
+
+      const user = (await supabase.auth.getUser()).data.user;
+      const { error: insertError } = await supabase
+        .from('scoop_posts')
+        .insert({
+          post_type: 'rumor',
+          content: `${submission.content}\n\n${SIGNATURE}`,
+          target_character_id: submission.submission_source === 'player' ? submission.character_id : null,
+          target_character_ids: submission.submission_source === 'player' ? [submission.character_id] : [],
+          categories: ['AUTRE'],
+          image_url: publishedImageUrl,
+          created_by: user?.id,
+        });
+
+      if (insertError) throw insertError;
+
+      const { error: reviewError } = await supabase
+        .from('scoop_submissions')
+        .update({
+          status: 'approved',
+          reviewed_by: user?.id,
+          reviewed_at: new Date().toISOString(),
+        })
+        .eq('id', submission.id);
+      if (reviewError) throw reviewError;
+
+      const { data: allCharacters, error: charactersError } = await supabase
+        .from('characters')
+        .select('id');
+      if (charactersError) throw charactersError;
+
+      if (allCharacters?.length) {
+        const { error: notificationError } = await supabase.from('scoop_notifications').insert(
+          allCharacters.map((character) => ({
+            character_id: character.id,
+            notification_type: 'new_post',
+          }))
+        );
+        if (notificationError) throw notificationError;
+      }
+
+      await loadData();
+      notify('Scoop publié directement sur le fil !');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Publication impossible.');
+    } finally {
+      setSending(false);
     }
-
-    const { data: allCharacters } = await supabase
-      .from('characters')
-      .select('id');
-
-    if (allCharacters?.length) {
-      await supabase.from('scoop_notifications').insert(
-        allCharacters.map((character) => ({
-          character_id: character.id,
-          notification_type: 'new_post',
-        }))
-      );
-    }
-
-    await reviewSubmission(submission, 'approved');
   };
 
   const conversationMessages = messages.filter(
@@ -1246,7 +1286,9 @@ export default function SecretScoop({ characterId, adminOnly = false }: SecretSc
                               <p className="text-xs text-bone-300">{post.content.replace(SIGNATURE, '').trim().slice(0, 130)}{post.content.replace(SIGNATURE, '').trim().length > 130 ? '…' : ''}</p>
                               <p className="mt-1 text-[10px] text-bone-500">{post.post_type === 'verified' ? 'Vérifié' : 'Rumeur'} · {(post.target_character_ids?.length ? post.target_character_ids : post.target_character_id ? [post.target_character_id] : []).map(displayName).join(', ') || 'Sans cible'}</p>
                             </div>
-                            <button type="button" onClick={() => {
+                            <div className="flex shrink-0 items-center gap-2">
+                              <button type="button" onClick={() => deletePost(post.id)} className="rounded-lg border border-red-400/30 px-3 py-2 text-xs text-red-300">Supprimer</button>
+                              <button type="button" onClick={() => {
                               setEditingPostId(post.id);
                               setEditPostType(post.post_type);
                               const currentTargets = post.target_character_ids?.length ? post.target_character_ids : post.target_character_id ? [post.target_character_id] : [];
@@ -1256,7 +1298,8 @@ export default function SecretScoop({ characterId, adminOnly = false }: SecretSc
                               setEditCategories(post.categories || []);
                               setEditContent(post.content.replace(SIGNATURE, '').trim());
                               setEditPostImage(null);
-                            }} className="shrink-0 rounded-lg border border-gold-500/30 px-3 py-2 text-xs text-gold-300">Modifier</button>
+                            }} className="rounded-lg border border-gold-500/30 px-3 py-2 text-xs text-gold-300">Modifier</button>
+                            </div>
                           </div>
                           {editingPostId === post.id && (
                             <form onSubmit={async (event) => {
