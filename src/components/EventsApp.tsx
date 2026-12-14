@@ -202,6 +202,12 @@ export default function EventsApp({ characterId, characterType }: Props) {
       {!preparationEvent && <div className="rounded-2xl border border-gold-500/20 bg-ink-900/60 p-8 text-center"><span className="text-4xl">✨</span><h2 className="mt-4 text-xl font-semibold text-bone-100">Aucune préparation pour le moment</h2><p className="mt-2 text-sm text-bone-400">Les préparatifs apparaîtront ici lorsqu’un événement sera programmé.</p></div>}
       {preparationEvent && <div className="space-y-5">
         <div><p className="text-xs uppercase tracking-[0.3em] text-gold-300">Préparatifs</p><h2 className="mt-2 text-2xl font-semibold text-bone-100">{preparationEvent.title}</h2><p className="mt-1 text-sm text-bone-400">{canChoosePartner ? 'Tu peux préparer ton accompagnement dès maintenant.' : 'L’événement a commencé : les préparatifs du partenaire sont clos.'}</p></div>
+        <nav className="grid grid-cols-3 gap-1 rounded-xl border border-gold-500/20 bg-ink-950/70 p-1">
+          <button type="button" onClick={() => setPreparationSubtab('invitation')} className={`rounded-lg px-2 py-3 text-xs font-semibold sm:text-sm ${preparationSubtab === 'invitation' ? 'bg-gold-500 text-ink-950' : 'text-bone-300'}`}>Invitation</button>
+          <button type="button" onClick={() => setPreparationSubtab('outfit')} className={`rounded-lg px-2 py-3 text-xs font-semibold sm:text-sm ${preparationSubtab === 'outfit' ? 'bg-gold-500 text-ink-950' : 'text-bone-300'}`}>Tenue</button>
+          <button type="button" disabled className="rounded-lg px-2 py-3 text-xs font-semibold text-bone-500 opacity-50">Vote · bientôt</button>
+        </nav>
+        {preparationSubtab === 'invitation' && <>
         <article className="rounded-2xl border border-gold-500/25 bg-ink-900/70 p-5 space-y-4">
           <div><h3 className="text-lg font-semibold text-gold-300">🤝 Choisir avec qui venir au bal</h3><p className="mt-2 text-sm leading-relaxed text-bone-300">Tu peux venir seul(e) ou choisir directement un personnage avec qui ton personnage vient au bal. Mettez-vous d’accord en RP : l’application sert uniquement à afficher votre duo. Un étudiant choisit un étudiant ; un membre du personnel choisit un autre membre du personnel.</p></div>
           {acceptedPartner && <p className="rounded-xl border border-green-500/30 bg-green-500/5 p-3 text-sm text-green-200">Tu as choisi : <strong>{characterLabel(acceptedPartner)}</strong></p>}
@@ -225,11 +231,35 @@ export default function EventsApp({ characterId, characterType }: Props) {
             return <div key={pair.id} className="flex items-center justify-between gap-3 rounded-xl border border-gold-500/15 bg-ink-950/60 p-3"><span className="text-sm font-medium text-bone-100">{characterLabel(first)}</span><span className="text-gold-300">♥</span><span className="text-right text-sm font-medium text-bone-100">{characterLabel(second)}</span></div>;
           })}</div>}
         </article>
-        <article className="rounded-2xl border border-gold-500/25 bg-ink-900/70 p-5 space-y-2">
-          <h3 className="text-lg font-semibold text-gold-300">👗 Préparer sa tenue</h3>
-          <p className="text-sm leading-relaxed text-bone-300">Choisis ta tenue pour le grand soir ! Tu pourras la déposer dans l’application à partir du début de l’événement afin de préparer la galerie des participants et les votes du Roi et de la Reine.</p>
-          {canSubmitOutfit ? <p className="text-sm text-green-200">Le dépôt des tenues est ouvert.</p> : <p className="text-sm text-bone-400">Le dépôt des tenues sera disponible uniquement à partir du début de l’événement.</p>}
-        </article>
+        </>}
+        {preparationSubtab === 'outfit' && <section className="space-y-5">
+          <article className="space-y-4 rounded-2xl border border-gold-500/25 bg-ink-900/70 p-5">
+            <div><h3 className="text-lg font-semibold text-gold-300">👗 Déposer la tenue de ton personnage</h3><p className="mt-2 text-sm leading-relaxed text-bone-300">Tu peux présenter ta tenue avec quatre photos maximum. Elles seront affichées sur ta fiche et consultables par tous les membres.</p></div>
+            {!canSubmitOutfit && <p className="rounded-xl border border-gold-500/20 bg-ink-950/60 p-3 text-sm text-bone-300">Le dépôt ouvrira au début de l’événement. Tu pourras alors ajouter jusqu’à quatre photos.</p>}
+            {canSubmitOutfit && <>
+              <div className="grid grid-cols-2 gap-3">{myOutfits.map((photo, index) => <div key={photo.id} className="relative overflow-hidden rounded-xl border border-gold-500/20 bg-ink-950">
+                <img src={getDiscordCompatibleImageUrl(photo.image_url)} alt={`Photo ${index + 1} de ta tenue`} className="h-52 w-full object-contain" />
+                <span className="absolute left-2 top-2 rounded-full bg-ink-950/80 px-2 py-1 text-xs text-bone-100">{index + 1}/4</span>
+                <button type="button" onClick={() => void deleteOutfit(photo)} disabled={outfitBusy} className="absolute right-2 top-2 rounded-full bg-red-700/90 px-2 py-1 text-xs font-semibold text-white disabled:opacity-50">Supprimer</button>
+              </div>)}</div>
+              {myOutfits.length < 4 && <label className="block text-sm text-bone-200">Ajouter des photos ({myOutfits.length}/4)
+                <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={submitOutfit} disabled={outfitBusy} className="mt-2 block w-full text-sm text-bone-300 file:mr-3 file:rounded-lg file:border-0 file:bg-gold-500 file:px-3 file:py-2 file:font-semibold file:text-ink-950" />
+              </label>}
+              {outfitBusy && <p className="text-sm text-bone-300">Envoi en cours…</p>}{outfitError && <p role="alert" className="text-sm text-red-300">{outfitError}</p>}{outfitMessage && <p className="text-sm text-green-200">{outfitMessage}</p>}
+              {myOutfits.length === 4 && <p className="text-sm text-green-200">Tu as déposé les quatre photos autorisées.</p>}
+            </>}
+          </article>
+          <section className="space-y-3">
+            <div><h3 className="text-lg font-semibold text-gold-300">✨ Les tenues des participants</h3><p className="text-sm text-bone-400">Appuie sur une carte pour découvrir les photos de la tenue.</p></div>
+            {outfitCharacters.length === 0 ? <p className="rounded-xl border border-white/10 p-4 text-sm text-bone-400">Aucune tenue déposée pour le moment.</p> : <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {outfitCharacters.map(({ character, photos }) => <button key={character!.id} type="button" onClick={() => setSelectedOutfitCharacter(character!.id)} className="overflow-hidden rounded-xl border border-gold-500/20 bg-ink-900 text-left transition hover:border-gold-400/60">
+                {character!.avatar_url ? <img src={getDiscordCompatibleImageUrl(character!.avatar_url)} alt="" className="h-32 w-full object-cover" /> : <div className="flex h-32 items-center justify-center bg-ink-950 text-3xl text-gold-300">✦</div>}
+                <div className="p-3"><p className="text-sm font-semibold text-bone-100">{characterLabel(character)}</p><p className="mt-1 text-xs text-bone-400">{photos.length} photo{photos.length > 1 ? 's' : ''}</p></div>
+              </button>)}
+            </div>}
+          </section>
+        </section>}
+        {preparationSubtab === 'vote' && <section className="rounded-2xl border border-gold-500/25 bg-ink-900/70 p-6 text-center"><div className="text-4xl">👑</div><h3 className="mt-3 text-xl font-semibold text-gold-300">Élection du Roi et de la Reine</h3><p className="mt-2 text-sm text-bone-300">Le vote n’est pas encore disponible. Il sera ouvert ultérieurement.</p></section>}
       </div>}
     </>}
 
@@ -237,13 +267,19 @@ export default function EventsApp({ characterId, characterType }: Props) {
       {archives.length === 0 ? <p className="rounded-xl border border-white/10 p-5 text-sm text-bone-400">Aucun événement archivé pour le moment.</p> : <div className="space-y-4">{archives.map(event => card(event,true))}</div>}
     </>}
 
-    {canSubmitOutfit && activeEvent && tab === 'preparation' && <section className="space-y-4 rounded-2xl border border-gold-500/25 bg-ink-900/70 p-5">
-      <div><h3 className="text-lg font-semibold text-gold-300">📸 Déposer sa tenue</h3><p className="mt-1 text-sm text-bone-300">Les tenues seront visibles dans la galerie de l’événement. Les votes pour le Roi et la Reine seront anonymes et indépendants du choix du partenaire.</p></div>
-      {myOutfit && <div className="space-y-2"><p className="text-sm text-green-200">Ta tenue est déjà déposée. Tu peux la remplacer.</p><img src={getDiscordCompatibleImageUrl(myOutfit.image_url)} alt="Ta tenue" className="max-h-72 w-full rounded-xl object-contain bg-ink-950"/></div>}
-      <label className="block text-sm text-bone-200">Photo de ta tenue<input type="file" accept="image/jpeg,image/png,image/webp" onChange={submitOutfit} disabled={outfitBusy} className="mt-2 block w-full text-sm text-bone-300 file:mr-3 file:rounded-lg file:border-0 file:bg-gold-500 file:px-3 file:py-2 file:font-semibold file:text-ink-950"/></label>
-      <input value={caption} onChange={event => setCaption(event.target.value)} maxLength={180} placeholder="Légende facultative…" className="w-full rounded-lg border border-white/10 bg-ink-950 px-3 py-3 text-sm text-bone-100"/>
-      {outfitBusy && <p className="text-sm text-bone-300">Envoi de la tenue…</p>}{outfitError && <p role="alert" className="text-sm text-red-300">{outfitError}</p>}{outfitMessage && <p className="text-sm text-green-200">{outfitMessage}</p>}
-    </section>}
-    {canSubmitOutfit && tab === 'preparation' && outfits.filter(item => item.event_id === activeEvent?.id).length > 0 && <section className="space-y-3"><h3 className="text-lg font-semibold text-gold-300">Galerie des tenues</h3><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{outfits.filter(item => item.event_id === activeEvent?.id).map(item => <article key={item.id} className="overflow-hidden rounded-xl border border-gold-500/20 bg-ink-900"><img src={getDiscordCompatibleImageUrl(item.image_url)} alt="Tenue d’un participant" className="h-48 w-full object-cover"/><p className="p-2 text-xs text-bone-300">{item.character_id === characterId ? 'Ta tenue' : 'Participant'}</p></article>)}</div></section>}
+
+    {selectedOutfitCharacter && tab === 'preparation' && preparationSubtab === 'outfit' && (() => {
+      const selected = outfitCharacters.find(item => item.character?.id === selectedOutfitCharacter);
+      if (!selected?.character) return null;
+      return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-label={`Tenue de ${characterLabel(selected.character)}`}>
+        <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-gold-500/30 bg-ink-950 p-4 sm:p-6">
+          <div className="mb-4 flex items-center justify-between gap-3"><div className="flex items-center gap-3">
+            {selected.character.avatar_url && <img src={getDiscordCompatibleImageUrl(selected.character.avatar_url)} alt="" className="h-12 w-12 rounded-full object-cover" />}
+            <div><h3 className="font-semibold text-bone-100">{characterLabel(selected.character)}</h3><p className="text-xs text-gold-300">Tenue du Bal de l’hiver</p></div>
+          </div><button type="button" onClick={() => setSelectedOutfitCharacter(null)} className="rounded-lg border border-white/15 px-3 py-2 text-sm text-bone-200">Fermer</button></div>
+          <div className="grid grid-cols-2 gap-3">{selected.photos.map((photo, index) => <img key={photo.id} src={getDiscordCompatibleImageUrl(photo.image_url)} alt={`Tenue ${index + 1} de ${characterLabel(selected.character)}`} className="max-h-[55vh] w-full rounded-xl bg-ink-900 object-contain" />)}</div>
+        </div>
+      </div>;
+    })()}
   </section>;
 }
