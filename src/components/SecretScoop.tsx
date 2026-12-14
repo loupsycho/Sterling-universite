@@ -1305,8 +1305,11 @@ export default function SecretScoop({ characterId, adminOnly = false }: SecretSc
                         {submission.submission_source === 'player' ? 'Suggestion du joueur' : 'Secret envoyé en personnage'}
                       </p>
                       <p className="mt-2 text-sm whitespace-pre-wrap text-bone-200">{submission.content}</p>
-                      {submission.image_url && (
-                        <p className="mt-2 text-xs text-bone-400">Photo jointe conservée · utilise le lien de téléchargement de la proposition si nécessaire.</p>
+                      {submission.image_url && signedImages[submission.image_url] && (
+                        <div className="mt-3 space-y-2">
+                          <img src={signedImages[submission.image_url]} alt="Photo envoyée avec la proposition" className="w-full max-h-64 rounded-lg object-contain" />
+                          <a href={signedImages[submission.image_url]} download={`secret-scoop-${submission.id}`} className="inline-flex rounded-lg border border-gold-500/30 px-3 py-2 text-xs text-gold-300">↓ Enregistrer la photo</a>
+                        </div>
                       )}
                       {submission.reviewed_at && (
                         <p className="mt-2 text-[10px] text-bone-500">Traitée le {new Date(submission.reviewed_at).toLocaleString('fr-FR')}</p>
