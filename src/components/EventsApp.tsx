@@ -11,7 +11,7 @@ type Invitation = {
   id: string; event_id: string; inviter_character_id: string; invitee_character_id: string;
   status: 'pending' | 'accepted' | 'declined' | 'cancelled';
 };
-type CharacterOption = { id: string; first_name: string | null; name: string; character_type: string | null };
+type CharacterOption = { id: string; first_name: string | null; name: string; character_type: string | null; avatar_url: string | null };
 type Outfit = { id: string; event_id: string; character_id: string; image_url: string; caption: string | null; characters?: { first_name: string | null; name: string } | null };
 type Props = { characterId: string; characterType: string | null };
 
@@ -47,6 +47,8 @@ export default function EventsApp({ characterId, characterType }: Props) {
   const [outfitMessage, setOutfitMessage] = useState('');
   const [caption, setCaption] = useState('');
   const [currentOutfit, setCurrentOutfit] = useState<Outfit | null>(null);
+  const [preparationSubtab, setPreparationSubtab] = useState<'invitation' | 'outfit' | 'vote'>('invitation');
+  const [selectedOutfitCharacter, setSelectedOutfitCharacter] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -56,9 +58,9 @@ export default function EventsApp({ characterId, characterType }: Props) {
   async function loadEventData() {
     const [{ data: eventData, error: eventError }, { data: characterData }, { data: invitationData }, { data: outfitData }] = await Promise.all([
       supabase.from('university_events').select('id,title,description,banner_url,starts_at,ends_at,location,status').neq('status','cancelled').order('starts_at'),
-      supabase.from('characters').select('id,first_name,name,character_type').order('first_name'),
+      supabase.from('characters').select('id,first_name,name,character_type,avatar_url').order('first_name'),
       supabase.from('event_partner_invitations').select('id,event_id,inviter_character_id,invitee_character_id,status'),
-      supabase.from('event_outfits').select('id,event_id,character_id,image_url,caption').order('created_at', { ascending: false }),
+      supabase.from('event_outfits').select('id,event_id,character_id,image_url,caption,order_index').order('order_index', { ascending: true }),
     ]);
     if (eventError) setError('Impossible de charger les événements.');
     else { setError(''); setEvents((eventData || []) as EventRow[]); }
@@ -100,7 +102,9 @@ export default function EventsApp({ characterId, characterType }: Props) {
   const acceptedPartner = characters.find(item => item.id === acceptedPartnerId);
   const canChoosePartner = !!preparationEvent && new Date(preparationEvent.starts_at).getTime() > now && preparationEvent.status !== 'completed';
   const canSubmitOutfit = !!activeEvent && now >= new Date(activeEvent.starts_at).getTime() && (!activeEvent.ends_at || now <= new Date(activeEvent.ends_at).getTime());
-  const myOutfit = outfits.find(item => item.event_id === activeEvent?.id && item.character_id === characterId) || null;
+  const myOutfits = outfits.filter(item => item.event_id === activeEvent?.id && item.character_id === characterId).sort((a, b) => a.order_index - b.order_index);
+  const eventOutfits = outfits.filter(item => item.event_id === activeEvent?.id);
+  const outfitCharacters = [...new Set(eventOutfits.map(item => item.character_id))].map(id => ({ character: characters.find(item => item.id === id), photos: eventOutfits.filter(item => item.character_id === id).sort((a, b) => a.order_index - b.order_index) })).filter(item => item.character);
 
   async function savePartner(partnerId: string | null) {
     if (!preparationEvent || partnerBusy) return;
