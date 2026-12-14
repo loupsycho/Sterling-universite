@@ -140,7 +140,7 @@ export default function EventsApp({ characterId, characterType }: Props) {
       if (uploadError) { if (uploadedPaths.length) await supabase.storage.from('university-event-outfits').remove(uploadedPaths); setOutfitError(uploadError.message); setOutfitBusy(false); event.target.value = ''; return; }
       uploadedPaths.push(path);
       const { data } = supabase.storage.from('university-event-outfits').getPublicUrl(path);
-      rows.push({ event_id: activeEvent.id, character_id: characterId, image_url: data.publicUrl, caption: null, order_index: myOutfits.length + index });
+      rows.push({ event_id: activeEvent.id, character_id: characterId, image_url: data.publicUrl, caption: null, order_index: (myOutfits.length ? Math.max(...myOutfits.map(item => item.order_index)) + 1 : 0) + index });
     }
     const { error: saveError } = await supabase.from('event_outfits').insert(rows);
     if (saveError) { await supabase.storage.from('university-event-outfits').remove(uploadedPaths); setOutfitError(saveError.message); }
