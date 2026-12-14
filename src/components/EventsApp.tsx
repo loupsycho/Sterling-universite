@@ -12,7 +12,7 @@ type Invitation = {
   status: 'pending' | 'accepted' | 'declined' | 'cancelled';
 };
 type CharacterOption = { id: string; first_name: string | null; name: string; character_type: string | null; avatar_url: string | null };
-type Outfit = { id: string; event_id: string; character_id: string; image_url: string; caption: string | null; characters?: { first_name: string | null; name: string } | null };
+type Outfit = { id: string; event_id: string; character_id: string; image_url: string; caption: string | null; order_index: number; characters?: { first_name: string | null; name: string } | null };
 type Props = { characterId: string; characterType: string | null };
 
 function dateLabel(value: string) {
@@ -45,8 +45,6 @@ export default function EventsApp({ characterId, characterType }: Props) {
   const [outfitBusy, setOutfitBusy] = useState(false);
   const [outfitError, setOutfitError] = useState('');
   const [outfitMessage, setOutfitMessage] = useState('');
-  const [caption, setCaption] = useState('');
-  const [currentOutfit, setCurrentOutfit] = useState<Outfit | null>(null);
   const [preparationSubtab, setPreparationSubtab] = useState<'invitation' | 'outfit' | 'vote'>('invitation');
   const [selectedOutfitCharacter, setSelectedOutfitCharacter] = useState<string | null>(null);
 
