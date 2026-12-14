@@ -1238,23 +1238,33 @@ export default function SecretScoop({ characterId, adminOnly = false }: SecretSc
                   )}
 
                   {submission.image_url && signedImages[submission.image_url] && (
-                    <img
-                      src={signedImages[submission.image_url]}
-                      alt="Pièce jointe"
-                      onError={() => setImageLoadErrors((previous) => ({
-                        ...previous,
-                        [submission.image_url!]: 'Le lien est créé, mais le navigateur ne parvient pas à afficher le fichier image.',
-                      }))}
-                      className="w-full max-h-64 object-contain rounded-lg"
-                    />
+                    <div className="space-y-2">
+                      <img
+                        src={signedImages[submission.image_url]}
+                        alt="Pièce jointe"
+                        onError={() => setImageLoadErrors((previous) => ({
+                          ...previous,
+                          [submission.image_url!]: 'Le lien est créé, mais le navigateur ne parvient pas à afficher le fichier image.',
+                        }))}
+                        className="w-full max-h-64 object-contain rounded-lg"
+                      />
+                      <a
+                        href={signedImages[submission.image_url]}
+                        download={`secret-scoop-${submission.id}`}
+                        className="inline-flex rounded-lg border border-gold-500/30 px-3 py-2 text-xs text-gold-300"
+                      >
+                        ↓ Enregistrer la photo
+                      </a>
+                    </div>
                   )}
 
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       onClick={() => publishSubmission(submission)}
-                      className="rounded-lg bg-gold-500 text-ink-950 py-2 text-xs font-semibold"
+                      disabled={sending}
+                      className="rounded-lg bg-gold-500 text-ink-950 py-2 text-xs font-semibold disabled:opacity-50"
                     >
-                      Publier
+                      {sending ? 'Publication...' : 'Publier'}
                     </button>
 
                     <button
