@@ -63,6 +63,8 @@ type ScoopSubmission = {
   status: 'pending' | 'approved' | 'rejected';
   submission_source?: 'character' | 'player';
   created_at: string;
+  reviewed_at?: string | null;
+  reviewed_by?: string | null;
 };
 
 type Tab = 'feed' | 'messages' | 'submit' | 'admin';
