@@ -544,20 +544,28 @@ export default function SecretScoop({ characterId, adminOnly = false }: SecretSc
   };
 
   const deletePost = async (postId: string) => {
-    if (!window.confirm('Supprimer cette publication ?')) return;
+    if (!isAdmin || !window.confirm('Supprimer définitivement cette publication ?')) return;
 
-    const { error: deleteError } = await supabase
-      .from('scoop_posts')
-      .delete()
-      .eq('id', postId);
+    setSending(true);
+    setError('');
+    try {
+      const { data: deleted, error: deleteError } = await supabase.rpc('delete_scoop_post', {
+        p_post_id: postId,
+      });
+      if (deleteError) throw deleteError;
+      if (deleted !== true) {
+        throw new Error("La publication n'a pas été supprimée. Vérifie tes droits administrateur puis réessaie.");
+      }
 
-    if (deleteError) {
-      setError(deleteError.message);
-      return;
+      setPosts((previous) => previous.filter((post) => post.id !== postId));
+      setEditingPostId(null);
+      notify('Publication supprimée.');
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Suppression impossible.');
+    } finally {
+      setSending(false);
     }
-
-    await loadData();
-    notify('Publication supprimée.');
   };
 
   const changeAvatar = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -1276,6 +1284,37 @@ export default function SecretScoop({ characterId, adminOnly = false }: SecretSc
                   </div>
                 </article>
               ))}
+            </div>
+
+            <div className="border-t border-gold-500/20 pt-5">
+              <h2 className="font-serif text-lg text-gold-400 mb-3">Historique des propositions reçues</h2>
+              <p className="text-xs text-bone-500 mb-3">Toutes les propositions envoyées par les joueurs restent consultables ici, même après publication ou refus.</p>
+              {submissions.filter((submission) => submission.status !== 'pending').length === 0 ? (
+                <p className="text-sm text-bone-500">Aucune ancienne proposition.</p>
+              ) : (
+                <div className="space-y-2">
+                  {submissions.filter((submission) => submission.status !== 'pending').map((submission) => (
+                    <details key={submission.id} className="rounded-lg border border-gold-500/20 bg-ink-900 p-3">
+                      <summary className="cursor-pointer flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="text-bone-200">{displayName(submission.character_id)} · {new Date(submission.created_at).toLocaleString('fr-FR')}</span>
+                        <span className={submission.status === 'approved' ? 'text-emerald-300' : 'text-red-300'}>
+                          {submission.status === 'approved' ? 'Publié' : 'Refusé'}
+                        </span>
+                      </summary>
+                      <p className="mt-3 text-xs text-gold-400">
+                        {submission.submission_source === 'player' ? 'Suggestion du joueur' : 'Secret envoyé en personnage'}
+                      </p>
+                      <p className="mt-2 text-sm whitespace-pre-wrap text-bone-200">{submission.content}</p>
+                      {submission.image_url && (
+                        <p className="mt-2 text-xs text-bone-400">Photo jointe conservée · utilise le lien de téléchargement de la proposition si nécessaire.</p>
+                      )}
+                      {submission.reviewed_at && (
+                        <p className="mt-2 text-[10px] text-bone-500">Traitée le {new Date(submission.reviewed_at).toLocaleString('fr-FR')}</p>
+                      )}
+                    </details>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="border-t border-gold-500/20 pt-5">
