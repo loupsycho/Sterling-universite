@@ -62,11 +62,6 @@ export default function UniversityEventVoting({ event, characterId }: { event: E
     if (exclusionsResult.error) setError('Impossible de charger la liste des candidats.');
     else setExclusions((exclusionsResult.data || []) as { category: Category; character_id: string }[]);
 
-    if (revealAt !== null && Date.now() >= revealAt) {
-      const { data, error: resultError } = await supabase.rpc('get_university_event_vote_results', { p_event_id: event.id });
-      if (resultError) setError('Les résultats ne peuvent pas être chargés pour le moment.');
-      else setResults((data || []) as ResultRow[]);
-    }
     setLoading(false);
   }
 
@@ -75,6 +70,17 @@ export default function UniversityEventVoting({ event, characterId }: { event: E
     const timer = window.setInterval(() => setNow(Date.now()), 30000);
     return () => window.clearInterval(timer);
   }, [event.id, characterId, event.ends_at, event.voting_open]);
+
+  useEffect(() => {
+    if (!resultsRevealed) return;
+    let active = true;
+    supabase.rpc('get_university_event_vote_results', { p_event_id: event.id }).then(({ data, error: resultError }) => {
+      if (!active) return;
+      if (resultError) setError('Les résultats ne peuvent pas être chargés pour le moment.');
+      else setResults((data || []) as ResultRow[]);
+    });
+    return () => { active = false; };
+  }, [event.id, resultsRevealed]);
 
   const eligibleCandidates = useMemo(() => characters.filter(character => {
     if (exclusions.some(item => item.category === category && item.character_id === character.id)) return false;
