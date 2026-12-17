@@ -76,17 +76,17 @@ export default function UniversityEventVoting({ event, characterId }: { event: E
     return () => window.clearInterval(timer);
   }, [event.id, characterId, event.ends_at, event.voting_open]);
 
-  const candidates = useMemo(() => characters.filter(character => {
-    if (character.id === characterId) return false;
+  const eligibleCandidates = useMemo(() => characters.filter(character => {
     if (exclusions.some(item => item.category === category && item.character_id === character.id)) return false;
     if (category === 'king') return character.character_type === 'Étudiant(e)' && character.gender === 'Masculin';
     if (category === 'queen') return character.character_type === 'Étudiant(e)' && character.gender === 'Féminin';
     return character.character_type === 'Membre du personnel';
-  }), [characters, characterId, category, exclusions]);
+  }), [characters, category, exclusions]);
+  const candidates = eligibleCandidates.filter(character => character.id !== characterId);
 
   const myVote = votes.find(vote => vote.category === category);
   const myCandidate = myVote ? characters.find(character => character.id === myVote.candidate_character_id) : null;
-  const categoryResults = candidates.map(candidate => ({
+  const categoryResults = eligibleCandidates.map(candidate => ({
     candidate,
     count: Number(results.find(result => result.category === category && result.candidate_character_id === candidate.id)?.vote_count || 0),
   })).sort((a, b) => b.count - a.count || characterLabel(a.candidate).localeCompare(characterLabel(b.candidate), 'fr'));
