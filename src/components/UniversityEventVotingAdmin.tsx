@@ -45,7 +45,7 @@ export default function UniversityEventVotingAdmin({ eventId, endsAt, votingOpen
     else {
       const loadedCharacters = (charactersResult.data || []) as CharacterOption[];
       setCharacters(loadedCharacters);
-      setGenderDrafts(Object.fromEntries(loadedCharacters.filter(character => !character.gender).map(character => [character.id, ''])));
+      setGenderDrafts(current => Object.fromEntries(loadedCharacters.filter(character => !character.gender).map(character => [character.id, current[character.id] || ''])));
     }
     if (votesResult.error) setError('Impossible de charger le détail des votes.');
     else setVotes((votesResult.data || []) as VoteRow[]);
