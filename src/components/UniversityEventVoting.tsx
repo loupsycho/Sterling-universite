@@ -145,7 +145,7 @@ export default function UniversityEventVoting({ event, characterId }: { event: E
           <li>Tous les personnages peuvent voter.</li>
           <li>Seuls les étudiants peuvent être élus Roi ou Reine ; le personnel et les professeurs peuvent être élus dans « Meilleur personnel ».</li>
           <li>Un vote par catégorie et par personnage. Il est interdit de voter pour son propre personnage.</li>
-          <li>Les votes sont anonymes pour les membres et définitifs : aucun changement possible après validation.</li>
+          <li>Les votes restent anonymes entre les membres ; seuls les administrateurs peuvent consulter qui a voté pour qui. Les votes sont définitifs et ne peuvent pas être modifiés.</li>
           <li>Les résultats seront dévoilés un jour avant la fin de l’événement. Les votes seront alors clôturés.</li>
         </ul>
       </article>
