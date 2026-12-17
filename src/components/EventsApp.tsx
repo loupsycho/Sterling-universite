@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { supabase } from '@/lib/supabase';
 import { getDiscordCompatibleImageUrl } from '@/lib/imageUrls';
+import UniversityEventVoting from '@/components/UniversityEventVoting';
 
 type EventRow = {
   id: string; title: string; description: string | null; banner_url: string | null;
   starts_at: string; ends_at: string | null; location: string | null;
   status: 'scheduled' | 'active' | 'completed' | 'cancelled';
+  voting_open: boolean;
 };
 type Invitation = {
   id: string; event_id: string; inviter_character_id: string; invitee_character_id: string;
   status: 'pending' | 'accepted' | 'declined' | 'cancelled';
 };
-type CharacterOption = { id: string; first_name: string | null; name: string; character_type: string | null; avatar_url: string | null };
+type CharacterOption = { id: string; first_name: string | null; name: string; character_type: string | null; gender: string | null; avatar_url: string | null };
 type Outfit = { id: string; event_id: string; character_id: string; image_url: string; caption: string | null; order_index: number; characters?: { first_name: string | null; name: string } | null };
 type Props = { characterId: string; characterType: string | null };
 
@@ -36,7 +38,7 @@ export default function EventsApp({ characterId, characterType }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [now, setNow] = useState(Date.now());
-  const [tab, setTab] = useState<'upcoming' | 'preparation' | 'archives'>('upcoming');
+  const [tab, setTab] = useState<'upcoming' | 'preparation' | 'votes' | 'archives'>('upcoming');
   const [characters, setCharacters] = useState<CharacterOption[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [outfits, setOutfits] = useState<Outfit[]>([]);
@@ -45,7 +47,7 @@ export default function EventsApp({ characterId, characterType }: Props) {
   const [outfitBusy, setOutfitBusy] = useState(false);
   const [outfitError, setOutfitError] = useState('');
   const [outfitMessage, setOutfitMessage] = useState('');
-  const [preparationSubtab, setPreparationSubtab] = useState<'invitation' | 'outfit' | 'vote'>('invitation');
+  const [preparationSubtab, setPreparationSubtab] = useState<'invitation' | 'outfit'>('invitation');
   const [selectedOutfitCharacter, setSelectedOutfitCharacter] = useState<string | null>(null);
 
   useEffect(() => {
@@ -55,8 +57,8 @@ export default function EventsApp({ characterId, characterType }: Props) {
 
   async function loadEventData() {
     const [{ data: eventData, error: eventError }, { data: characterData }, { data: invitationData }, { data: outfitData }] = await Promise.all([
-      supabase.from('university_events').select('id,title,description,banner_url,starts_at,ends_at,location,status').neq('status','cancelled').order('starts_at'),
-      supabase.from('characters').select('id,first_name,name,character_type,avatar_url').order('first_name'),
+      supabase.from('university_events').select('id,title,description,banner_url,starts_at,ends_at,location,status,voting_open').neq('status','cancelled').order('starts_at'),
+      supabase.from('characters').select('id,first_name,name,character_type,gender,avatar_url').order('first_name'),
       supabase.from('event_partner_invitations').select('id,event_id,inviter_character_id,invitee_character_id,status'),
       supabase.from('event_outfits').select('id,event_id,character_id,image_url,caption,order_index').order('order_index', { ascending: true }),
     ]);
@@ -92,6 +94,8 @@ export default function EventsApp({ characterId, characterType }: Props) {
   const upcoming = events.filter(event => event.status !== 'completed' && (event.status === 'active' || !event.ends_at || new Date(event.ends_at).getTime() >= now) && new Date(event.starts_at).getTime() > now || event.id === activeEvent?.id);
   const archives = events.filter(event => event.status === 'completed' || (event.ends_at && new Date(event.ends_at).getTime() < now));
   const preparationEvent = upcoming.find(event => new Date(event.starts_at).getTime() > now) || activeEvent || null;
+  const archivedVoteEvents = events.filter(event => event.status === 'completed' || (event.ends_at && new Date(event.ends_at).getTime() < now)).sort((a, b) => new Date(b.ends_at || b.starts_at).getTime() - new Date(a.ends_at || a.starts_at).getTime());
+  const votingEvent = activeEvent || preparationEvent || archivedVoteEvents[0] || null;
 
   const myInvitations = invitations.filter(item => item.event_id === preparationEvent?.id && (item.inviter_character_id === characterId || item.invitee_character_id === characterId));
   const accepted = myInvitations.find(item => item.status === 'accepted');
@@ -183,8 +187,8 @@ export default function EventsApp({ characterId, characterType }: Props) {
       <h1 className="mt-3 text-3xl font-semibold text-bone-100">Événements</h1>
       <p className="mt-2 text-sm text-bone-400">Les rendez-vous qui font vivre le campus.</p>
     </header>
-    <nav className="grid grid-cols-3 gap-2 rounded-xl border border-gold-500/20 bg-ink-900/60 p-1">
-      {([{id:'upcoming',label:'À venir'},{id:'preparation',label:'Préparation'},{id:'archives',label:'Archives'}] as const).map(item =>
+    <nav className="grid grid-cols-4 gap-2 rounded-xl border border-gold-500/20 bg-ink-900/60 p-1">
+      {([{id:'upcoming',label:'À venir'},{id:'preparation',label:'Préparation'},{id:'votes',label:'Votes'},{id:'archives',label:'Archives'}] as const).map(item =>
         <button key={item.id} type="button" onClick={() => setTab(item.id)} className={`rounded-lg px-2 py-3 text-xs font-semibold sm:text-sm ${tab===item.id?'bg-gold-500 text-ink-950':'text-bone-300 hover:bg-white/5'}`}>{item.label}</button>
       )}
     </nav>
@@ -200,10 +204,9 @@ export default function EventsApp({ characterId, characterType }: Props) {
       {!preparationEvent && <div className="rounded-2xl border border-gold-500/20 bg-ink-900/60 p-8 text-center"><span className="text-4xl">✨</span><h2 className="mt-4 text-xl font-semibold text-bone-100">Aucune préparation pour le moment</h2><p className="mt-2 text-sm text-bone-400">Les préparatifs apparaîtront ici lorsqu’un événement sera programmé.</p></div>}
       {preparationEvent && <div className="space-y-5">
         <div><p className="text-xs uppercase tracking-[0.3em] text-gold-300">Préparatifs</p><h2 className="mt-2 text-2xl font-semibold text-bone-100">{preparationEvent.title}</h2><p className="mt-1 text-sm text-bone-400">{canChoosePartner ? 'Tu peux préparer ton accompagnement dès maintenant.' : 'L’événement a commencé : les préparatifs du partenaire sont clos.'}</p></div>
-        <nav className="grid grid-cols-3 gap-1 rounded-xl border border-gold-500/20 bg-ink-950/70 p-1">
+        <nav className="grid grid-cols-2 gap-1 rounded-xl border border-gold-500/20 bg-ink-950/70 p-1">
           <button type="button" onClick={() => setPreparationSubtab('invitation')} className={`rounded-lg px-2 py-3 text-xs font-semibold sm:text-sm ${preparationSubtab === 'invitation' ? 'bg-gold-500 text-ink-950' : 'text-bone-300'}`}>Invitation</button>
           <button type="button" onClick={() => setPreparationSubtab('outfit')} className={`rounded-lg px-2 py-3 text-xs font-semibold sm:text-sm ${preparationSubtab === 'outfit' ? 'bg-gold-500 text-ink-950' : 'text-bone-300'}`}>Tenue</button>
-          <button type="button" disabled className="rounded-lg px-2 py-3 text-xs font-semibold text-bone-500 opacity-50">Vote · bientôt</button>
         </nav>
         {preparationSubtab === 'invitation' && <>
         <article className="rounded-2xl border border-gold-500/25 bg-ink-900/70 p-5 space-y-4">
@@ -257,8 +260,11 @@ export default function EventsApp({ characterId, characterType }: Props) {
             </div>}
           </section>
         </section>}
-        {preparationSubtab === 'vote' && <section className="rounded-2xl border border-gold-500/25 bg-ink-900/70 p-6 text-center"><div className="text-4xl">👑</div><h3 className="mt-3 text-xl font-semibold text-gold-300">Élection du Roi et de la Reine</h3><p className="mt-2 text-sm text-bone-300">Le vote n’est pas encore disponible. Il sera ouvert ultérieurement.</p></section>}
       </div>}
+    </>}
+
+    {tab === 'votes' && <>
+      {!votingEvent ? <div className="rounded-2xl border border-gold-500/20 bg-ink-900/60 p-8 text-center"><span className="text-4xl">👑</span><h2 className="mt-4 text-xl font-semibold text-bone-100">Aucune élection disponible</h2><p className="mt-2 text-sm text-bone-400">Les votes apparaîtront ici lorsqu’un événement sera programmé.</p></div> : <UniversityEventVoting key={votingEvent.id + '-' + characterId} event={votingEvent} characterId={characterId} />}
     </>}
 
     {tab === 'archives' && <>
