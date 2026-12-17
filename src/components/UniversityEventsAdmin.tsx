@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ChangeEvent } from 'react';
 import { supabase } from '@/lib/supabase';
 import { getDiscordCompatibleImageUrl } from '@/lib/imageUrls';
+import UniversityEventVotingAdmin from '@/components/UniversityEventVotingAdmin';
 
 type EventRow = {
   id: string;
@@ -11,6 +12,7 @@ type EventRow = {
   ends_at: string | null;
   location: string | null;
   status: 'scheduled' | 'active' | 'completed' | 'cancelled';
+  voting_open: boolean;
 };
 
 const BUCKET = 'university-event-posters';
@@ -74,7 +76,7 @@ export default function UniversityEventsAdmin() {
     setLoading(true);
     const { data, error: loadError } = await supabase
       .from('university_events')
-      .select('id,title,description,banner_url,starts_at,ends_at,location,status')
+      .select('id,title,description,banner_url,starts_at,ends_at,location,status,voting_open')
       .order('starts_at');
     if (loadError) setError('Impossible de charger les événements.');
     else setEvents((data || []) as EventRow[]);
@@ -384,6 +386,10 @@ export default function UniversityEventsAdmin() {
                     <button onClick={() => void remove(event.id)} className="rounded-lg border border-red-500/30 px-3 py-2 text-xs text-red-300">Supprimer</button>
                   </div>
                 </div>
+                <details className="mt-4">
+                  <summary className="cursor-pointer rounded-lg border border-gold-500/20 px-3 py-3 text-sm font-semibold text-gold-300">Ouvrir la gestion des votes</summary>
+                  <UniversityEventVotingAdmin eventId={event.id} endsAt={event.ends_at} votingOpen={event.voting_open} onChanged={() => void load()} />
+                </details>
               </article>
             ))}
           </div>
