@@ -22,10 +22,16 @@ export default function UniversityEventVotingAdmin({ eventId, endsAt, votingOpen
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const revealAt = endsAt ? new Date(endsAt).getTime() - 24 * 60 * 60 * 1000 : null;
-  const deadlinePassed = revealAt !== null && Date.now() >= revealAt;
-  const canOpen = revealAt !== null && Date.now() < revealAt;
+  const deadlinePassed = revealAt !== null && now >= revealAt;
+  const canOpen = revealAt !== null && now < revealAt;
 
   async function load() {
     setLoading(true);
