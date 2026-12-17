@@ -29,6 +29,7 @@ type Character = {
   name: string;
   first_name: string | null;
   age: number | null;
+  gender: string | null;
   character_type: string | null;
   course_position: string | null;
   extracurricular_activity: string | null;
@@ -46,6 +47,7 @@ type CharacterForm = {
   name: string;
   first_name: string;
   age: string;
+  gender: string;
   character_type: string;
   extracurricular_activity: string;
   extracurricular_activities: string[];
@@ -176,6 +178,7 @@ const emptyForm: CharacterForm = {
   name: '',
   first_name: '',
   age: '',
+  gender: '',
   character_type: 'Étudiant(e)',
   extracurricular_activity: '',
   extracurricular_activities: [],
@@ -398,7 +401,7 @@ export default function App() {
   }, [session]);
 
   const characterSelect =
-    'id, player_id, name, first_name, age, character_type, course_position, extracurricular_activity, extracurricular_activities, sonority, study_program, university_responsibility, staff_job, housing, avatar_url';
+    'id, player_id, name, first_name, age, gender, character_type, course_position, extracurricular_activity, extracurricular_activities, sonority, study_program, university_responsibility, staff_job, housing, avatar_url';
 
   useEffect(() => {
     if (!isAdmin || mode !== 'admin') return;
@@ -552,6 +555,7 @@ export default function App() {
       name: character.name || '',
       first_name: character.first_name || '',
       age: character.age?.toString() || '',
+      gender: character.gender || '',
       character_type: character.character_type || 'Étudiant(e)',
       extracurricular_activity: character.extracurricular_activity || character.extracurricular_activities?.[0] || '',
       extracurricular_activities: character.extracurricular_activities?.length ? character.extracurricular_activities : (character.extracurricular_activity ? [character.extracurricular_activity] : []),
@@ -574,6 +578,11 @@ export default function App() {
       setCharacterError(
         'Choisis un joueur et renseigne le nom et le prénom.'
       );
+      return;
+    }
+
+    if (!form.gender) {
+      setCharacterError('Indique le genre du personnage pour pouvoir le classer correctement dans les élections.');
       return;
     }
 
@@ -639,13 +648,21 @@ export default function App() {
         p_sonority: sonority,
       });
 
-      saveError = error;
+      if (error) saveError = error;
+      else {
+        const { error: genderError } = await supabase.rpc('admin_set_character_gender', {
+          p_character_id: editingId,
+          p_gender: form.gender,
+        });
+        saveError = genderError;
+      }
     } else {
       const { error } = await supabase.from('characters').insert({
         player_id: form.player_id,
         name: form.name.trim(),
         first_name: form.first_name.trim(),
         age,
+        gender: form.gender,
         character_type: form.character_type,
         course_position: null,
         extracurricular_activity: extracurricular,
@@ -1242,6 +1259,15 @@ export default function App() {
                     placeholder="Âge"
                     className={inputClass}
                   />
+                </label>
+
+                <label className="text-sm text-bone-300">
+                  Genre du personnage
+                  <select value={form.gender} onChange={(event) => handleFormChange('gender', event.target.value)} className={selectClass} required>
+                    <option value="">Choisir le genre…</option>
+                    <option value="Masculin">Masculin</option>
+                    <option value="Féminin">Féminin</option>
+                  </select>
                 </label>
 
                 {form.character_type === 'Étudiant(e)' ? (
