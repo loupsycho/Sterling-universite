@@ -222,6 +222,10 @@ export default function App() {
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   const [characters, setCharacters] = useState<Character[]>([]);
+  const [genderWizardOpen, setGenderWizardOpen] = useState(false);
+  const [genderWizardDismissed, setGenderWizardDismissed] = useState(false);
+  const [genderWizardSaving, setGenderWizardSaving] = useState(false);
+  const [genderWizardError, setGenderWizardError] = useState('');
   const [expandedCharacterPlayerId, setExpandedCharacterPlayerId] = useState<string | null>(null);
   const [charactersLoading, setCharactersLoading] = useState(false);
   const [characterError, setCharacterError] = useState('');
@@ -452,6 +456,44 @@ export default function App() {
       mounted = false;
     };
   }, [isAdmin, mode]);
+
+  // Ouvre automatiquement l'assistant dès qu'un administrateur entre dans son espace.
+  useEffect(() => {
+    if (mode !== 'admin' || !isAdmin) {
+      setGenderWizardDismissed(false);
+      setGenderWizardOpen(false);
+      return;
+    }
+    if (charactersLoading) return;
+    const hasUnclassifiedCharacters = characters.some(character => !character.gender);
+    if (hasUnclassifiedCharacters && !genderWizardDismissed) {
+      setGenderWizardOpen(true);
+    } else if (!hasUnclassifiedCharacters) {
+      setGenderWizardOpen(false);
+    }
+  }, [mode, isAdmin, charactersLoading, characters, genderWizardDismissed]);
+
+  const pendingGenderCharacters = characters.filter(character => !character.gender);
+  const currentGenderCharacter = pendingGenderCharacters[0] || null;
+
+  const saveWizardGender = async (gender: 'Féminin' | 'Masculin') => {
+    if (!currentGenderCharacter || genderWizardSaving) return;
+    setGenderWizardSaving(true);
+    setGenderWizardError('');
+    const { error } = await supabase.rpc('admin_set_character_gender', {
+      p_character_id: currentGenderCharacter.id,
+      p_gender: gender,
+    });
+    if (error) {
+      console.error(error);
+      setGenderWizardError("Impossible d'enregistrer ce genre. Réessaie.");
+    } else {
+      setCharacters(current => current.map(character =>
+        character.id === currentGenderCharacter.id ? { ...character, gender } : character
+      ));
+    }
+    setGenderWizardSaving(false);
+  };
 
   const handlePlayerStatus = async (
     playerId: string,
@@ -1635,6 +1677,37 @@ export default function App() {
       </div>
     )}
 
+      {genderWizardOpen && mode === 'admin' && isAdmin && currentGenderCharacter && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="gender-wizard-title">
+          <section className="w-full max-w-md rounded-2xl border border-gold-500/40 bg-ink-950 p-6 shadow-2xl">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-gold-300">Classement des personnages</p>
+              <span className="rounded-full border border-gold-500/30 px-3 py-1 text-xs text-gold-200">{characters.length - pendingGenderCharacters.length + 1} / {characters.length}</span>
+            </div>
+            <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10">
+              <div className="h-full rounded-full bg-gold-400 transition-all" style={{ width: `${((characters.length - pendingGenderCharacters.length + 1) / Math.max(characters.length, 1)) * 100}%` }} />
+            </div>
+            <h2 id="gender-wizard-title" className="mt-7 text-2xl font-semibold text-bone-100">
+              {currentGenderCharacter.first_name || ''} {currentGenderCharacter.name}
+            </h2>
+            <p className="mt-2 text-sm text-bone-300">Quel est le genre de ce personnage ?</p>
+            <div className="mt-6 grid grid-cols-2 gap-3">
+              <button type="button" disabled={genderWizardSaving} onClick={() => void saveWizardGender('Féminin')} className="rounded-xl border border-gold-500/40 bg-ink-900 px-4 py-4 text-base font-semibold text-gold-200 transition hover:bg-gold-500/10 disabled:opacity-50">
+                Féminin
+              </button>
+              <button type="button" disabled={genderWizardSaving} onClick={() => void saveWizardGender('Masculin')} className="rounded-xl border border-gold-500/40 bg-ink-900 px-4 py-4 text-base font-semibold text-gold-200 transition hover:bg-gold-500/10 disabled:opacity-50">
+                Masculin
+              </button>
+            </div>
+            {genderWizardSaving && <p className="mt-4 text-center text-xs text-bone-400">Enregistrement…</p>}
+            {genderWizardError && <p role="alert" className="mt-4 rounded-lg border border-red-500/30 p-3 text-sm text-red-300">{genderWizardError}</p>}
+            <button type="button" disabled={genderWizardSaving} onClick={() => { setGenderWizardDismissed(true); setGenderWizardOpen(false); }} className="mt-6 w-full rounded-lg border border-white/15 px-4 py-3 text-sm text-bone-300 transition hover:bg-white/5 disabled:opacity-50">
+              Mettre en pause et reprendre plus tard
+            </button>
+            <p className="mt-3 text-center text-xs text-bone-500">Chaque réponse est enregistrée immédiatement. Tu reprendras au prochain personnage non classé.</p>
+          </section>
+        </div>
+      )}
     </AppShell>
   );
 }
