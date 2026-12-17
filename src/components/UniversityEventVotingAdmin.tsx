@@ -22,6 +22,7 @@ export default function UniversityEventVotingAdmin({ eventId, endsAt, votingOpen
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [genderDrafts, setGenderDrafts] = useState<Record<string, string>>({});
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
@@ -41,7 +42,11 @@ export default function UniversityEventVotingAdmin({ eventId, endsAt, votingOpen
       supabase.from('university_event_vote_exclusions').select('category,character_id').eq('event_id', eventId),
     ]);
     if (charactersResult.error) setError('Impossible de charger les personnages.');
-    else setCharacters((charactersResult.data || []) as CharacterOption[]);
+    else {
+      const loadedCharacters = (charactersResult.data || []) as CharacterOption[];
+      setCharacters(loadedCharacters);
+      setGenderDrafts(Object.fromEntries(loadedCharacters.filter(character => !character.gender).map(character => [character.id, ''])));
+    }
     if (votesResult.error) setError('Impossible de charger le détail des votes.');
     else setVotes((votesResult.data || []) as VoteRow[]);
     if (exclusionsResult.error) setError('Impossible de charger les exclusions de candidats.');
@@ -60,6 +65,19 @@ export default function UniversityEventVotingAdmin({ eventId, endsAt, votingOpen
       if (category === 'queen') return character.character_type === 'Étudiant(e)' && character.gender === 'Féminin';
       return character.character_type === 'Membre du personnel';
     });
+  }
+
+  async function saveGender(characterId: string) {
+    const gender = genderDrafts[characterId];
+    if (!gender || busy) return;
+    setBusy(true); setError(''); setMessage('');
+    const { error: saveError } = await supabase.rpc('admin_set_character_gender', {
+      p_character_id: characterId,
+      p_gender: gender,
+    });
+    if (saveError) setError(saveError.message);
+    else { setMessage('Genre du personnage enregistré.'); await load(); }
+    setBusy(false);
   }
 
   async function setOpen(open: boolean) {
@@ -115,7 +133,23 @@ export default function UniversityEventVotingAdmin({ eventId, endsAt, votingOpen
         </span>
       </div>
       {endsAt ? <p className="text-xs text-bone-400">Clôture et révélation automatiques : {new Date(revealAt as number).toLocaleString('fr-FR')}</p> : <p className="text-xs text-amber-200">Ajoute une date de fin à l’événement pour programmer la clôture automatique.</p>}
-      {missingGender > 0 && <p className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-200">{missingGender} personnage(s) n’ont pas encore de genre renseigné. Mets à jour leur dossier pour les classer dans les candidatures Roi/Reine.</p>}
+      {missingGender > 0 && <>
+        <p className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-200">{missingGender} personnage(s) n’ont pas encore de genre renseigné. Renseigne leur genre ci-dessous pour les classer dans les candidatures Roi/Reine.</p>
+        <div className="rounded-lg border border-white/10 p-3">
+          <h4 className="mb-3 text-sm font-semibold text-bone-100">Personnages à classer ({missingGender})</h4>
+          <div className="max-h-72 space-y-2 overflow-y-auto">
+            {characters.filter(character => !character.gender).map(character => <div key={character.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-ink-900/70 p-2">
+              <span className="min-w-0 flex-1 text-sm text-bone-200">{label(character)}</span>
+              <select value={genderDrafts[character.id] || ''} onChange={event => setGenderDrafts(current => ({ ...current, [character.id]: event.target.value }))} className="rounded-lg border border-white/10 bg-ink-950 px-2 py-2 text-xs text-bone-100">
+                <option value="">Genre…</option>
+                <option value="Masculin">Masculin</option>
+                <option value="Féminin">Féminin</option>
+              </select>
+              <button type="button" disabled={busy || !genderDrafts[character.id]} onClick={() => void saveGender(character.id)} className="rounded-lg bg-gold-500 px-3 py-2 text-xs font-semibold text-ink-950 disabled:opacity-40">Enregistrer</button>
+            </div>)}
+          </div>
+        </div>
+      </>}
       <div className="flex flex-wrap gap-2">
         {!votingOpen && <button type="button" disabled={busy || !canOpen} onClick={() => void setOpen(true)} className="rounded-lg bg-gold-500 px-3 py-2 text-xs font-semibold text-ink-950 disabled:opacity-40">Ouvrir les votes</button>}
         {votingOpen && !deadlinePassed && <button type="button" disabled={busy} onClick={() => void setOpen(false)} className="rounded-lg border border-amber-500/40 px-3 py-2 text-xs text-amber-200 disabled:opacity-40">Fermer les votes</button>}
